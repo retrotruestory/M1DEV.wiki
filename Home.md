@@ -1,0 +1,22 @@
+Welcome to the M1DEV wiki!
+
+This is an unofficial source of knowledge about the Magic-1 computer and its architecture and software. 
+The purpose of this project is to collect all the information and interesting facts about this computer.
+I do my best to make sure that the information presented here is reliable and verified. 
+If somewhere there is a mistake, please let me know about it. 
+The creator of Magic-1 is Bill Buzbee, and this is his official website: [www.magic-1.org](www.magic-1.org) & [www.homebrewcpu.com](www.homebrewcpu.com)
+
+The information here will be divided into the following topics:
+
+* History of the birth of Magic-1
+* Magic-1 construction diagrams
+* Magic-1 instruction set
+* Magic-1 system software
+* Loading program (bootloader)
+* Magic-1 microcode
+* Creating new software for Magic-1
+* Programming on Magic-1
+* Using Magic-1
+* Photo gallery of Magic-1 computer
+
+Currently, all the data here is at the 'create and add' stage. 
