@@ -28,6 +28,8 @@ The information here will be divided into the following topics:
 * Creating new software for Magic-1
   - Examples: [Processor Commands](https://github.com/retrotruestory/M1DEV/wiki/Processor-Commands)
   - ANSI C Compiler (lcc)
+* [retargeting lcc](https://github.com/retrotruestory/M1DEV/wiki/retargeting-lcc)
+  - [file: M1.md](https://github.com/retrotruestory/M1DEV/wiki/file:-M1.md)
 * Programming on Magic-1:
   - [Visible Registers](https://github.com/retrotruestory/M1DEV/wiki/Visible-Registers)
   - [addressing modes](https://github.com/retrotruestory/M1DEV/wiki/Addressing-Modes)
@@ -35,8 +37,7 @@ The information here will be divided into the following topics:
   - [Paging](https://github.com/retrotruestory/M1DEV/wiki/Paging)
   - [Interrupt Vector](https://github.com/retrotruestory/M1DEV/wiki/Interrupt-Vector)
   - [Control Line](https://github.com/retrotruestory/M1DEV/wiki/Control-Lines)
-* [retargeting lcc](https://github.com/retrotruestory/M1DEV/wiki/retargeting-lcc)
-  - [file: M1.md](https://github.com/retrotruestory/M1DEV/wiki/file:-M1.md)
+
 * Operating System
   - Porting of Minix 2.0.4 system to Magic-1 architecture
   - Basic commands 
