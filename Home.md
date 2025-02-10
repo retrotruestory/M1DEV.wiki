@@ -17,7 +17,14 @@ The information here will be divided into the following topics:
   - [Registers &-ALUs](https://github.com/retrotruestory/M1DEV/wiki/Registers-&-ALUs)
   - [Architectural Verification Test Suite](https://github.com/retrotruestory/M1DEV/wiki/Architectural-Verification-Test-Suite)
   - [24‐point summary of the Magic 1 computer architecture](https://github.com/retrotruestory/M1DEV/wiki/24%E2%80%90point-summary-of-the-Magic-1-computer-architecture)
-* [Magic-1 construction diagrams](https://github.com/retrotruestory/M1DEV/tree/main/Documentation/Schematics)
+* Magic-1 Construction
+  - [Schematics](https://github.com/retrotruestory/M1DEV/tree/main/Documentation/Schematics)
+  - Front Panel Logic card
+  - Memory card
+  - Device card
+  - Control Card
+  - Register/ALU card
+  - Ideas for the future
 * [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
 * Magic-1 system software
 * [Magic-1 Boot Process](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Boot-Process)
