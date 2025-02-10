@@ -57,17 +57,19 @@ The information here will be divided into the following topics:
 * Operating System
   - Porting of Minix 2.0.4 system to Magic-1 architecture
   - Programs available in the system 
-* Basic commands:
+* Basic commands for Milo:
   - r
   - p
   - b 0
+  - device c0d0p2
+  - set
+  - save
+  - unset bootopts 
+* Basic commands for Minix:
   - su
   - halt
   - shutdown -h
   - date -s MMDDYYHHMM
-  - device c0d0p2
-  - set
-  - unset bootopts 
 * Performance measurement 
   - [Dhrystone](https://github.com/retrotruestory/M1DEV/wiki/Dhrystone)
   - [Sieve of Eratosthenes - a prime number generator](https://github.com/retrotruestory/M1DEV/wiki/Sieve-of-Eratosthenes-%E2%80%90-a-prime-number-generator)
