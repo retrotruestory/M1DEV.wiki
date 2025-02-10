@@ -9,6 +9,7 @@ The creator of Magic-1 is Bill Buzbee, and this is his official website: [www.ma
 The information here will be divided into the following topics:
 
 * History of the birth of Magic-1
+  - Development Diaries 
 * [Magic-1 architecture overview](https://github.com/retrotruestory/M1DEV/wiki/Magic-Architecture-Overview)
 * Magic-1 construction diagrams
 * [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
@@ -20,6 +21,7 @@ The information here will be divided into the following topics:
   - [Visible Registers](https://github.com/retrotruestory/M1DEV/wiki/Visible-Registers)
   - [addressing modes](https://github.com/retrotruestory/M1DEV/wiki/Addressing-Modes)
   - [Memory Map](https://github.com/retrotruestory/M1DEV/wiki/Memory-Map)
+  - [Paging](https://github.com/retrotruestory/M1DEV/wiki/Paging)
   - [Interrupt Vector](https://github.com/retrotruestory/M1DEV/wiki/Interrupt-Vector)
   - [Control Line](https://github.com/retrotruestory/M1DEV/wiki/Control-Lines)
 * Using Magic-1
