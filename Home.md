@@ -34,6 +34,8 @@ The information here will be divided into the following topics:
 * [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
 * Magic-1 system software
   - [Minix FTP client](https://github.com/retrotruestory/M1DEV/wiki/Minix-FTP-client)
+  - assembler (m1_as)
+  - linker (m1_ld)
 * [Magic-1 Boot Process](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Boot-Process)
   - Loading program ([bootloader](https://github.com/retrotruestory/M1DEV/tree/main/Documentation/Bootloader))
   - [Load map for bloader](https://github.com/retrotruestory/M1DEV/wiki/Load-map-for-bloader)
