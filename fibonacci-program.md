@@ -1,5 +1,6 @@
 6/4/2002 By Bill Buzbee
 
+<pre>
 Here's a fibonacci program compiled with my retargeted lcc (using the new a/b register conventions).  
 I still some tuning to do to improve the code generation, but it's pretty close:
 
@@ -77,3 +78,4 @@ L5:
     .defb 0
 ; End of program
     .end
+</pre>
