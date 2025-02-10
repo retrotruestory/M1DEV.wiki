@@ -24,6 +24,7 @@ The information here will be divided into the following topics:
   - [Microcode Sequencer](https://github.com/retrotruestory/M1DEV/wiki/Microcode-Sequencer)
   - [Fetch Execute Sequence](https://github.com/retrotruestory/M1DEV/wiki/Fetch-Execute-Sequence)
 * Creating new software for Magic-1
+  - ANSI C Compiler (lcc)
 * Programming on Magic-1:
   - [Visible Registers](https://github.com/retrotruestory/M1DEV/wiki/Visible-Registers)
   - [addressing modes](https://github.com/retrotruestory/M1DEV/wiki/Addressing-Modes)
