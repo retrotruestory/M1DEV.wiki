@@ -20,7 +20,7 @@ The information here will be divided into the following topics:
   - [Unassigned resources](https://github.com/retrotruestory/M1DEV/wiki/Unassigned-resources)
 * Magic-1 Construction
   - [Schematics](https://github.com/retrotruestory/M1DEV/tree/main/Documentation/Schematics)
-  - [List of IC's / parts list - BOM](https://github.com/retrotruestory/M1DEV/wiki/List-of-ICs---parts-list)
+  - [List of IC's / parts list - BOM](https://github.com/retrotruestory/M1DEV/wiki/List-of-ICs----parts-list-(BOM))
   - Front Panel Logic card
   - Memory card
   - Device card
