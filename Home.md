@@ -55,8 +55,18 @@ The information here will be divided into the following topics:
   - [Control Line](https://github.com/retrotruestory/M1DEV/wiki/Control-Lines)
 * Operating System
   - Porting of Minix 2.0.4 system to Magic-1 architecture
-  - Basic commands 
   - Programs available in the system 
+* Basic commands:
+  - r
+  - p
+  - b 0
+  - su
+  - halt
+  - shutdown
+  - date -s MMDDYYHHMM
+  - device c0d0p2
+  - set
+  - unset bootopts 
 * Performance measurement 
   - [Dhrystone](https://github.com/retrotruestory/M1DEV/wiki/Dhrystone)
   - [Sieve of Eratosthenes - a prime number generator](https://github.com/retrotruestory/M1DEV/wiki/Sieve-of-Eratosthenes-%E2%80%90-a-prime-number-generator)
