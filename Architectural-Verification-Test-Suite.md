@@ -23,6 +23,7 @@ Where [tests] is a match string for the test names and [options] are compiler op
 
 There is also a directory called "stresstest" which contains a single test file which includes all of the individual tests into a single test.  Run using the "run" batch file you'll find in the directory.
 
+<pre>
 Here are the tests:
 
 Group A
@@ -147,6 +148,7 @@ Group X
 	Page faults, present and not writeable
 x_001.s 	Page not present trap
 x_002.s 	Page not writeable trap
+</pre>
  
 1.3      Test Conventions
 
