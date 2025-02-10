@@ -16,6 +16,7 @@ The information here will be divided into the following topics:
 * Magic-1 system software
 * Loading program (bootloader)
 * Magic-1 microcode
+  - [Microcode Sequencer](https://github.com/retrotruestory/M1DEV/wiki/Microcode-Sequencer)
 * Creating new software for Magic-1
 * Programming on Magic-1:
   - [Visible Registers](https://github.com/retrotruestory/M1DEV/wiki/Visible-Registers)
