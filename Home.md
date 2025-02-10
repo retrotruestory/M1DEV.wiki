@@ -24,6 +24,8 @@ The information here will be divided into the following topics:
   - Device card
   - Control Card
   - Register/ALU card
+  - IDE interface: SD
+  - POST code displays
   - [Ideas for the future](https://github.com/retrotruestory/M1DEV/wiki/Ideas-for-the-future)
 * [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
 * Magic-1 system software
