@@ -11,7 +11,6 @@ ABBREVIATIONS AND NOMENCLATURES
 * ALU arithmetic logic unit
 * CPU central processing unit
 * DMA direct memory access
-* CD compact disc
 * RAM random access memory
 * SRAM static random access memory
 * IR instruction register
