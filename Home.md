@@ -49,7 +49,7 @@ The information here will be divided into the following topics:
   - [The assembler, "qas"](https://github.com/retrotruestory/M1DEV/wiki/The-assembler,-%22qas%22)
   - [fibonacci program](https://github.com/retrotruestory/M1DEV/wiki/fibonacci-program)
   - Creating a new program under Magic-1
-  - Creating a new program for Magic-1 in the linux environment
+  - [Creating a new program for Magic-1 in the linux environment](https://github.com/retrotruestory/M1DEV/wiki/Creating-a-new-program-for-Magic%E2%80%901-in-the-linux-environment)
 * LCC for Magic-1 [retargeting lcc](https://github.com/retrotruestory/M1DEV/wiki/retargeting-lcc)
   - [file: M1.md](https://github.com/retrotruestory/M1DEV/wiki/file:-M1.md)
 * M1DEV
