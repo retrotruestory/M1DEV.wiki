@@ -35,6 +35,7 @@ The information here will be divided into the following topics:
   - [Paging](https://github.com/retrotruestory/M1DEV/wiki/Paging)
   - [Interrupt Vector](https://github.com/retrotruestory/M1DEV/wiki/Interrupt-Vector)
   - [Control Line](https://github.com/retrotruestory/M1DEV/wiki/Control-Lines)
+* [retargeting lcc](https://github.com/retrotruestory/M1DEV/wiki/retargeting-lcc)
 * Operating System
   - Porting of Minix 2.0.4 system to Magic-1 architecture
   - Basic commands 
