@@ -19,7 +19,8 @@ The information here will be divided into the following topics:
 * [Magic-1 construction diagrams](https://github.com/retrotruestory/M1DEV/tree/main/Documentation/Schematics)
 * [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
 * Magic-1 system software
-* Loading program (bootloader)
+* [Magic-1 Boot Process](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Boot-Process)
+* Loading program ([bootloader](https://github.com/retrotruestory/M1DEV/tree/main/Documentation/Bootloader))
 * [Magic-1 microcode](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-microcode)
   - [Microcode Sequencer](https://github.com/retrotruestory/M1DEV/wiki/Microcode-Sequencer)
   - [Fetch Execute Sequence](https://github.com/retrotruestory/M1DEV/wiki/Fetch-Execute-Sequence)
