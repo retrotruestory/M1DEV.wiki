@@ -22,6 +22,24 @@ M1ROOT=/home/buzbee/workspace/M1Dev
 (and substitute /home/buzbee for whatever your home user name and location is)
 Add the following to your .profile:
 PATH=$PATH:/home/buzbee/workspace/M1Dev/bin
+
+In the file ~/.bashrc, I have the following lines:
+
+    # Set up Magic-1 dev stuff
+    export MINICOM='-o'
+    export M1ROOT=~/workspace/M1Dev
+    export M1BIN=${M1ROOT}/bin
+    export PATH=${M1BIN}:"${PATH}"
+    export M1INCLUDE=${M1ROOT}/non_minix/lcc_include
+    export M1LIB=${M1ROOT}/non_minix/lib
+    export LCCDIR=${M1ROOT}/lib/lcc
+    export LCCLIBDIR=${M1ROOT}/lib/lcc
+    export LCCBINDIR=${M1BIN}
+    export MINIXROOT=${M1ROOT}/minix
+
+    export CROOT=${M1ROOT}/root
+    export MINIXINCLUDE=${CROOT}/usr/include
+    export MINIXLIB=${CROOT}/usr/lib
 </pre>
 
 From a new Ubuntu install, you will need to get gcc, flex, bison and some other tools that I've forgotten about. <br> 
