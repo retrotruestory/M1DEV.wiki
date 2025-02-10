@@ -43,3 +43,6 @@
 74F381 = 3
 74F382 = 2
 </pre>
+
+
+As far as component differences between the old and new schematics, the new schematics show the 74LS vs. 74F variants that Magic-1 actually used.  Note, though, that I believe that many of the F parts could be LS.  In the new schematics on the device card I am using MAX232 parts instead of MAX233.  These are functionally equivalent parts, but the MAX232 parts require external capacitors.  On my wire-wrap prototype cards it was difficult to place capacitors, so I used the more expensive MAX233.  For the PCB build, though, the 232 plus capacitors combination is less expensive and easier to do.  Finally, the register display rotary switch on original Magic-1's front panel was a nice encoded 12-position one that I found in an electronics surplus store.  I was unable to find a replacement for a reasonable price, so the new front panel schematics includes some logic to encode a generic and inexpensive 12-position rotary switch
