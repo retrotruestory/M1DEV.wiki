@@ -9,8 +9,11 @@ The creator of Magic-1 is Bill Buzbee, and this is his official website: [www.ma
 The information here will be divided into the following topics:
 
 * History of the birth of Magic-1
-  - Development Diaries 
-* [Magic-1 architecture overview](https://github.com/retrotruestory/M1DEV/wiki/Magic-Architecture-Overview)
+  - Development Diaries
+* Magic-1 architecture: 
+  - [Magic-1 architecture overview](https://github.com/retrotruestory/M1DEV/wiki/Magic-Architecture-Overview)
+  - [Clocks](https://github.com/retrotruestory/M1DEV/wiki/Clocks)
+  - [Internal Busses](https://github.com/retrotruestory/M1DEV/wiki/Internal-Busses)
 * Magic-1 construction diagrams
 * [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
 * Magic-1 system software
