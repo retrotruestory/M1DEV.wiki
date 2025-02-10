@@ -17,6 +17,7 @@ The information here will be divided into the following topics:
 * Loading program (bootloader)
 * Magic-1 microcode
   - [Microcode Sequencer](https://github.com/retrotruestory/M1DEV/wiki/Microcode-Sequencer)
+  - [Fetch Execute Sequence](https://github.com/retrotruestory/M1DEV/wiki/Fetch-Execute-Sequence)
 * Creating new software for Magic-1
 * Programming on Magic-1:
   - [Visible Registers](https://github.com/retrotruestory/M1DEV/wiki/Visible-Registers)
