@@ -10,7 +10,7 @@ The information here will be divided into the following topics:
 
 * History of the birth of Magic-1
 * Magic-1 construction diagrams
-* Magic-1 instruction set
+* [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
 * Magic-1 system software
 * Loading program (bootloader)
 * Magic-1 microcode
