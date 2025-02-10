@@ -3,7 +3,6 @@ However, I probably have a few hard-coded paths in some portions of the makefile
 
 On my machine, the path is: /usr/home/buzbee/workspace <br>
 <br>
-Add the following to your shell environment (updated to your workspace/M1Dev location).
 
 Add the following to your shell environment (updated to your workspace/M1Dev location).
 <pre>
