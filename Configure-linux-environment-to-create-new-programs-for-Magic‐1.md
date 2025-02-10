@@ -18,13 +18,10 @@ LCCDIR=/home/buzbee/workspace/M1Dev/lib/lcc
 LCCBINDIR=/home/buzbee/workspace/M1Dev/bin
 M1ROOT=/home/buzbee/workspace/M1Dev
 
-(and also add ~/workspace/M1Dev/bin to your PATH)
-PATH=$PATH:/home/buzbee/workspace/M1Dev/bin
 
 (and substitute /home/buzbee for whatever your home user name and location is)
-
-The Makefile is looking for ~/workspace/M1Dev/bin/clcc and not finding it.  "clcc" is the Magic-1's C compiler.
-
+Add the following to your .profile:
+PATH=$PATH:/home/buzbee/workspace/M1Dev/bin
 </pre>
 
 From a new Ubuntu install, you will need to get gcc, flex, bison and some other tools that I've forgotten about. <br> 
