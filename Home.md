@@ -49,7 +49,7 @@ The information here will be divided into the following topics:
 * LCC for Magic-1 [retargeting lcc](https://github.com/retrotruestory/M1DEV/wiki/retargeting-lcc)
   - [file: M1.md](https://github.com/retrotruestory/M1DEV/wiki/file:-M1.md)
 * M1DEV
-  - List of files (map)
+  - [List of files (map)](https://github.com/retrotruestory/M1DEV/wiki/List-of-files-(map))
 * Programming on Magic-1:
   - [Visible Registers](https://github.com/retrotruestory/M1DEV/wiki/Visible-Registers)
   - [addressing modes](https://github.com/retrotruestory/M1DEV/wiki/Addressing-Modes)
