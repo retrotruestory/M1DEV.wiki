@@ -24,7 +24,7 @@ The information here will be divided into the following topics:
   - Device card
   - Control Card
   - Register/ALU card
-  - Ideas for the future
+  - [Ideas for the future](https://github.com/retrotruestory/M1DEV/wiki/Ideas-for-the-future)
 * [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
 * Magic-1 system software
 * [Magic-1 Boot Process](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Boot-Process)
