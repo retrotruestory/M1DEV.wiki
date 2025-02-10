@@ -1,0 +1,1 @@
+In the future, I would like to add an additional card or cards, providing support for a CRT monitor and keyboard. I would like this functionality not to burden the 'main processor' and to be primarily handled by the 'graphics card'.
