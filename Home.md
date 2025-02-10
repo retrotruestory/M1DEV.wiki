@@ -46,5 +46,6 @@ The information here will be divided into the following topics:
   - Front Panel of Magic-1
   - Telnet
 * Photo gallery of Magic-1 computer
+* [Additional information requiring reorganization](https://github.com/retrotruestory/M1DEV/wiki/Additional-information-requiring-reorganization)
 
 Currently, all the data here is at the 'create and add' stage. 
