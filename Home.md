@@ -31,6 +31,7 @@ The information here will be divided into the following topics:
   - [Paging](https://github.com/retrotruestory/M1DEV/wiki/Paging)
   - [Interrupt Vector](https://github.com/retrotruestory/M1DEV/wiki/Interrupt-Vector)
   - [Control Line](https://github.com/retrotruestory/M1DEV/wiki/Control-Lines)
+* Operating System
 * Using Magic-1
 * Photo gallery of Magic-1 computer
 
