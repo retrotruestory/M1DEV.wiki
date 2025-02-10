@@ -57,3 +57,5 @@ fib      -> 0x0013
 main     -> 0x0004
 _start   -> 0x0000
 </pre>
+
+See also: [fibonacci program](https://github.com/retrotruestory/M1DEV/wiki/fibonacci-program).
