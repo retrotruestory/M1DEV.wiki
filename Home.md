@@ -42,6 +42,8 @@ The information here will be divided into the following topics:
   - Porting of Minix 2.0.4 system to Magic-1 architecture
   - Basic commands 
   - Programs available in the system 
+* Performance measurement 
+  - [Dhrystone](https://github.com/retrotruestory/M1DEV/wiki/Dhrystone)
 * Configuration/Setup of Magic-1
   - Serial Line Internet Protocol (SLIP) 
   - Date and Time
