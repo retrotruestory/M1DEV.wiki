@@ -59,3 +59,15 @@ Hope this helps,
 ...Bill
 
 
+***
+
+
+Now, on to the microcode.  During the early years of Magic-1 development, the [homebrewcpu.com](http://homebrewcpu.com/) microcode web page was actually the source code for the microcode images.  My build process involved fetching the web page, stripping out the html tags and then processing the page into a number of C source code files that would then be compiled to generate the microcode images.  Although it was a complicated build mechanism, it worked really well.  My web page editing software made it easy to update, and I’ve always found it useful to have a single source of truth.  No confusion when there is only 1 copy of the microcode source.
+
+The microcode consists of 512 40-bit words, and is divided into 2 blocks of 256 microinstructions.  The first half of the microcode is directly indexed by the opcode value.  For example, the opcode for the MEMCOPY instruction is 0xE8, so when the instruction is loaded into the instruction register it directly tells where to begin executing microinstructions.  Note, though, that all subsequent microinstruction execution happens in the 2nd 256 group of microinstructions.
+
+Also, to simplify the microcode sequencing mechanism, each microinstruction contains the address of the next microinstruction to execute.  Conditional execution is handled by either using the NEXT field or resetting to a next of 0 (to terminate execution of this instruction and proceed to the next instruction).
+
+Anyway, I hope this helps.
+
+…Bill
