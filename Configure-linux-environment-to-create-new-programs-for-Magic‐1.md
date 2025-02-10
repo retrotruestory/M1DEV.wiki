@@ -53,3 +53,24 @@ Let me know if this helps.<br>
 ***
 
 after "sudo apt-get install libncurses5-dev" i get it to work :) 
+
+***
+<pre>
+after 'make' in /home/buzbee/workspace/M1Dev
+
+...
+l_main.o: file not recognized: file format not recognized
+collect2: error: ld returned 1 exit status
+make[1]: *** [Makefile:90: m1_larn] Error 1
+make[1]: Leaving directory '/home/buzbee/workspace/M1Dev/dual_apps/larn'
+make: *** [Makefile:23: all] Error 2
+</pre>
+
+Yes - sorry, that is expected.  I have been sloppy in  writing Makefiles.  <br>
+In the "dual_apps" section, binaries are built for both native Magic-1 operation and for x86 cross-development.   <br>
+First the x86 app is built (I think), and then the Magic-1 app is built.  <br>
+The Makefiles don't properly clean out the .o files in between, so what is happening here is that make sees an <br>
+existing .o file and believes it doesn't need to recompile it - so it's trying to link together x86 and Magic-1 .o files. <br> 
+When building things in the dual_app section, I generally do a "make clean" prior to "make".  <br>
+My Ubuntu build system is fast enough that I never bothered to update the Makefiles to do the right thing.<br>
+...Bill
