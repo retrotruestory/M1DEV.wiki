@@ -50,3 +50,6 @@ Let me know if this helps.<br>
 ...Bill
 
 
+***
+
+after "sudo apt-get install libncurses5-dev" i get it to work :) 
