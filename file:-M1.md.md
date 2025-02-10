@@ -1,8 +1,4 @@
-
-
-
-
-
+<pre>
 %{
 
 // Register declration enumeration here
@@ -1924,3 +1920,4 @@ Interface m1IR = {
 static char rcsid[] = "$Id: m1.md,v 1.10 2009/02/02 08:15:24 buzbee Exp $";
 
 
+</pre>
