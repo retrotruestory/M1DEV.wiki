@@ -32,6 +32,7 @@ The information here will be divided into the following topics:
   - [EPROM daughter card](https://github.com/retrotruestory/M1DEV/wiki/EPROM-daughter-card) (soon)
   - [Debugging Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/Debugging-Magic%E2%80%901) (soon)
   - [eprom programmer](https://github.com/retrotruestory/M1DEV/wiki/eprom-programmer)
+  - [Null modem cable](https://github.com/retrotruestory/M1DEV/wiki/Null-modem-cable)
   - [Ideas for the future](https://github.com/retrotruestory/M1DEV/wiki/Ideas-for-the-future)
 * [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
 * Magic-1 system software
