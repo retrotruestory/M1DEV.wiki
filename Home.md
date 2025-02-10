@@ -14,6 +14,7 @@ The information here will be divided into the following topics:
   - [Magic-1 architecture overview](https://github.com/retrotruestory/M1DEV/wiki/Magic-Architecture-Overview)
   - [Clocks](https://github.com/retrotruestory/M1DEV/wiki/Clocks)
   - [Internal Busses](https://github.com/retrotruestory/M1DEV/wiki/Internal-Busses)
+  - [Registers &-ALUs](https://github.com/retrotruestory/M1DEV/wiki/Registers-&-ALUs)
 * Magic-1 construction diagrams
 * [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
 * Magic-1 system software
