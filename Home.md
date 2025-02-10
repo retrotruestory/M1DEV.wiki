@@ -33,7 +33,12 @@ The information here will be divided into the following topics:
   - [Interrupt Vector](https://github.com/retrotruestory/M1DEV/wiki/Interrupt-Vector)
   - [Control Line](https://github.com/retrotruestory/M1DEV/wiki/Control-Lines)
 * Operating System
+* Configuration/Setup of Magic-1
+  - Serial Line Internet Protocol (SLIP) 
+  - Date and Time
 * Using Magic-1
+  - Front Panel of Magic-1
+  - Telnet
 * Photo gallery of Magic-1 computer
 
 Currently, all the data here is at the 'create and add' stage. 
