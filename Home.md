@@ -33,6 +33,9 @@ The information here will be divided into the following topics:
   - [Interrupt Vector](https://github.com/retrotruestory/M1DEV/wiki/Interrupt-Vector)
   - [Control Line](https://github.com/retrotruestory/M1DEV/wiki/Control-Lines)
 * Operating System
+  - Porting of Minix 2.0.4 system to Magic-1 architecture
+  - Basic commands 
+  - Programs available in the system 
 * Configuration/Setup of Magic-1
   - Serial Line Internet Protocol (SLIP) 
   - Date and Time
