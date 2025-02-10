@@ -16,6 +16,7 @@ The information here will be divided into the following topics:
   - [Internal Busses](https://github.com/retrotruestory/M1DEV/wiki/Internal-Busses)
   - [Registers &-ALUs](https://github.com/retrotruestory/M1DEV/wiki/Registers-&-ALUs)
   - [Architectural Verification Test Suite](https://github.com/retrotruestory/M1DEV/wiki/Architectural-Verification-Test-Suite)
+  - [24‐point summary of the Magic 1 computer architecture](https://github.com/retrotruestory/M1DEV/wiki/24%E2%80%90point-summary-of-the-Magic-1-computer-architecture)
 * [Magic-1 construction diagrams](https://github.com/retrotruestory/M1DEV/tree/main/Documentation/Schematics)
 * [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
 * Magic-1 system software
