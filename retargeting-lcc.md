@@ -1,6 +1,6 @@
 lcc for Magic-1
 
-To build your own, simply grab the lcc 4.2 distrubution here (and buy the book if you're interested in compilers), edit bind.c to add an m1 target as follows:
+To build your own, simply grab the lcc 4.2 distrubution [here](http://www.cs.princeton.edu/software/lcc/) (and buy the book if you're interested in compilers), edit bind.c to add an m1 target as follows:
 
     xx(m1, m1IR) \
 
@@ -61,7 +61,7 @@ The big problem with this scheme is that when we suppress the CVII2, we lose our
             }
             break;
 
-In the above code snippet, we naturally make sure both the left operand and target are register a (which M-1 requires) and also if the left operand is the result of a conversion operator, we make sure that the conversion operator's input is also register a.  If anyone knows of a better solution, please email me.
+In the above code snippet, we naturally make sure both the left operand and target are register a (which M-1 requires) and also if the left operand is the result of a conversion operator, we make sure that the conversion operator's input is also register a.  If anyone knows of a better solution, please [email](mailto:bill@homebrewcpu.com) me.
 Compare & branch
 
 One of my favorite features of M-1 is the rich set of compare and branch instructions.  These are a natural match for lcc, which uses compare and branch operators.  Because of the space they occupied in my 1-byte opcode encoding, I couldn't afford to have all possible conditions and sizes.  Equality and non-equality work just fine for either unsigned or signed data, and I fully support these.  For >, <, >= and <=, though, I only directly suport < and <= for signed operations.  By  reversing the compare-and-branch operands when dong a > or >=, I can fully support signed compare-and-branches (note: "a >"b  is the same as  "b < a" and "a >= b" is the same as not "b <= a").   So, my rules for GT and GE reverse the operands and map to LE and LT for all data types.
