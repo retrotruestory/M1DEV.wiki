@@ -63,7 +63,7 @@ The information here will be divided into the following topics:
   - b 0
   - su
   - halt
-  - shutdown
+  - shutdown -h
   - date -s MMDDYYHHMM
   - device c0d0p2
   - set
