@@ -82,7 +82,7 @@ The information here will be divided into the following topics:
 * Configuration/Setup of Magic-1
   - [Serial Line Internet Protocol (SLIP)](https://github.com/retrotruestory/M1DEV/wiki/Serial-Line-Internet-Protocol-(SLIP))
   - Date and Time
-  - Configure linux environment to create new programs for Magic-1
+  - [Configure linux environment to create new programs for Magic-1](https://github.com/retrotruestory/M1DEV/wiki/Configure-linux-environment-to-create-new-programs-for-Magic%E2%80%901)
 * Using Magic-1
   - Front Panel of Magic-1
   - Entering a program from using the front panel 
