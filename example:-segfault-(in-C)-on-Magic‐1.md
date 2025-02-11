@@ -16,6 +16,12 @@ int main() {
 }
 
 </pre>
+After launching, it will give the following effect:
+
+<pre>
+** Reading from null pointer
+** Value returned is: 0
+</pre>
 
 
 content of code for segfault1.c
@@ -39,4 +45,11 @@ int main() {
 }
 
 </pre>
+After launching, it will give the following effect:
+
+<pre>
+Reading from null pointer
+Segmentation fault - core dumped
+</pre>
+
 More on this topic can be found in this video: [Magic-1 HomebrewCPU: Fun with Segfaults](https://www.youtube.com/watch?v=vmpsipU_Y1c)
