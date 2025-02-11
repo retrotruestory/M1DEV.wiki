@@ -1,0 +1,1 @@
+command in minix: adb ./program_name
