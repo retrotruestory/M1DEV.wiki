@@ -40,6 +40,7 @@ The information here will be divided into the following topics:
   - assembler (m1_as), command: as
   - linker (m1_ld), command: ld
   - clcc is the Magic-1's C compiler, command: cc
+  - Debugger, command: adb
 * [Magic-1 Boot Process](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Boot-Process)
   - Loading program ([bootloader](https://github.com/retrotruestory/M1DEV/tree/main/Documentation/Bootloader))
   - [Load map for bloader](https://github.com/retrotruestory/M1DEV/wiki/Load-map-for-bloader)
