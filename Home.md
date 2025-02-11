@@ -48,6 +48,7 @@ The information here will be divided into the following topics:
   - [Fetch Execute Sequence](https://github.com/retrotruestory/M1DEV/wiki/Fetch-Execute-Sequence)
 * Creating new software for Magic-1
   - Examples: [Processor Commands](https://github.com/retrotruestory/M1DEV/wiki/Processor-Commands)
+  - Examples: [segfault (in C) on Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/example:-segfault-(in-C)-on-Magic%E2%80%901)
   - ANSI C Compiler (lcc)
   - [The assembler, "qas"](https://github.com/retrotruestory/M1DEV/wiki/The-assembler,-%22qas%22)
   - [fibonacci program](https://github.com/retrotruestory/M1DEV/wiki/fibonacci-program)
