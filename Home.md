@@ -42,6 +42,7 @@ The information here will be divided into the following topics:
   - clcc is the Magic-1's C compiler, command: cc
   - Pascal, command: pascomp
   - Debugger, command: [adb](https://github.com/retrotruestory/M1DEV/wiki/command:-adb)
+  - Basic, command: tbasic
 * [Magic-1 Boot Process](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Boot-Process)
   - Loading program ([bootloader](https://github.com/retrotruestory/M1DEV/tree/main/Documentation/Bootloader))
   - [Load map for bloader](https://github.com/retrotruestory/M1DEV/wiki/Load-map-for-bloader)
