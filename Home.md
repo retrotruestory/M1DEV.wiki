@@ -41,6 +41,7 @@ The information here will be divided into the following topics:
   - linker (m1_ld), command: ld
   - clcc is the Magic-1's C compiler, command: cc
   - small C (compiler for a subset of C), command: scc
+  - NMH's Simple C Compiler, command: subc
   - Pascal, command: pascomp
   - Debugger, command: [adb](https://github.com/retrotruestory/M1DEV/wiki/command:-adb)
   - Basic, command: tbasic
