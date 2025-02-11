@@ -102,6 +102,8 @@ The information here will be divided into the following topics:
   - Entering a program from using the front panel 
   - Telnet
   - [Proper way to exit command line program](https://github.com/retrotruestory/M1DEV/wiki/Proper-way-to-exit-command-line-program)
+* Game's
+  - Eliza, (chatbot) command: eliza 
 * Photo gallery of Magic-1 computer
 * [Additional information requiring reorganization](https://github.com/retrotruestory/M1DEV/wiki/Additional-information-requiring-reorganization)
 
