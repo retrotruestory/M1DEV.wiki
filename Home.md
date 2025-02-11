@@ -89,6 +89,7 @@ The information here will be divided into the following topics:
   - shutdown -h
   - date -s MMDDYYHHMM
   - stat
+  - tstacks
 * Performance measurement 
   - [Dhrystone](https://github.com/retrotruestory/M1DEV/wiki/Dhrystone)
   - [Sieve of Eratosthenes - a prime number generator](https://github.com/retrotruestory/M1DEV/wiki/Sieve-of-Eratosthenes-%E2%80%90-a-prime-number-generator)
