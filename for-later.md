@@ -1,4 +1,16 @@
 Find out the mount point the CF card reader with the lsblk command. 
+https://www.cocoacrumbs.com/blog/2020-09-04-romwbw-and-linux-how-to-copy-images/
+This is what I see when I issue an ls /dev/sd* command without a card reader attached:
+
+$ ls /dev/sd*
+/dev/sda  /dev/sda1
+
+This is what I see when I issue an ls /dev/sd* command with the card reader attached:
+
+$ ls /dev/sd*
+/dev/sda  /dev/sda1  /dev/sdb
+
+From which we can conclude that we have to write our image to /dev/sdb.
 
 The usual way of cloning a drive is with the 'dd' tool. I've never
 personally tried this with a CF card or any other type of flash memory
@@ -92,3 +104,21 @@ These are the basic and essential options for using dd to clone or rescue a disk
 I did not want to post another answer, but there were no good answers with the essential "conv=sync,noerror" options among the 25 already posted.
 
 
+I formatted the target CF with the command mkfs.ext3 /dev/sdb1
+
+Then copied form the original CF using dd if=dev/sdb1 of=/home/frank/CFdisk.image
+
+To check that the image was good: mount -o loop CFdisk.image /media/frank/compactflash
+
+Then.. ls /media/frank/compactflash
+
+https://ask.metafilter.com/135554/Copying-a-CF-card-written-in-a-special-format
+
+You are probably copying the entire device (i.e. /dev/sdX) instead of just copying the partition (i.e. /dev/sdX1). Which is not entirely wrong, if you want to preserve the partition table, but it also is copying the empty disk area behind your partition.
+
+A space-saving approach would
+
+    just copy the partition (e.g. by using the dd if=/dev/sdX1 notation)
+    store the partition table data either in binary (dd if=/dev/sda bs=512 count=1 of=sdX.partitiontable) or in a more handy human-readable format like the one offered by [sfdisk](http://linux.die.net/man/8/sfdisk) (sfdisk -d /dev/sdX > sdX.sfdisk) which can be re-imported easily (sfdisk /dev/sdX < sdX.sfdisk)
+
+You also might consider using a tool like [ntfsclone](http://linux.die.net/man/8/ntfsclone) which only would copy the file system data actually marked as "used" and omit all unused blocks.
