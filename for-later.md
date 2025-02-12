@@ -1,3 +1,5 @@
+Find out the mount point the CF card reader with the lsblk command. 
+
 The usual way of cloning a drive is with the 'dd' tool. I've never
 personally tried this with a CF card or any other type of flash memory
 card, but I don't know of any reason why it shouldn't work.
@@ -52,3 +54,41 @@ dd if=/dev/hdb of=/image.img &
 kill -SIGUSR1 1234
 
 Check your system - the above command is for Linux, OSX and BSD dd commands differ in the signals they accept (OSX uses SIGINFO - you can press Ctrl+T to report the status).
+
+
+
+When using dd to clone a disk which may contain bad sectors, use conv=noerror,sync to ensure that it doesn't stop when it encounters an error, and fills in the missing sector(s) with null bytes. This is usually the first step I take if trying to recover from a failed or failing disk - get a copy before doing any recovery attempts, and then do recovery on the good (cloned) disk. I leave it to the recovery tool to cope with any blank sectors that couldn't be copied.
+
+Also, you may find dd's speed can be affected by the bs (block size) setting. I usually try bs=32768, but you might like to test it on your own systems to see what works the fastest for you. (This assumes that you don't need to use a specific block size for another reason, e.g. if you're writing to a tape.)
+
+
+
+
+The source disk must not have any mounted filesystems. As a user able to read the block device (root works), run 'dd if=/dev/sda ....'
+
+Now, one of the neat things here is that you're creating a stream of bytes... and you can do a lot with that: compress it, send it over the network, chunk it into smaller blobs, etc.
+
+For instance:
+
+dd if=/dev/sda | ssh user@backupserver "cat > backup.img"
+
+But more powerfully:
+
+dd if=/dev/sda | pv -c | gzip | ssh user@backupserver "split -b 2048m -d - backup-`hostname -s`.img.gz"
+
+The above copies a compressed image of the source harddrive to a remote system, where it stores it in numbered 2G chunks using the source host's name while keeping you updated on progress.
+
+Note that depending on the size of disk, speed of cpu on source, speed of cpu on destination, speed of network, etc. You may want to skip compression, or do the compression on the remote side, or enable ssh's compression.
+
+
+
+
+dd if=/dev/sda of=/dev/sdb bs=4096 conv=sync,noerror
+
+This will copy the disk, and skip blocks with errors, which is very important.
+
+These are the basic and essential options for using dd to clone or rescue a disk.
+
+I did not want to post another answer, but there were no good answers with the essential "conv=sync,noerror" options among the 25 already posted.
+
+
