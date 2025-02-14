@@ -87,7 +87,7 @@ The information here will be divided into the following topics:
 * Basic commands for Minix:
   - su
   - halt
-  - shutdown -h
+  - [shutdown -h](https://github.com/retrotruestory/M1DEV/wiki/shutdown-%E2%80%90h)
   - date -s MMDDYYHHMM
   - stat
   - tstacks
