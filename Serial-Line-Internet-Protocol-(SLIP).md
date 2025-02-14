@@ -75,5 +75,7 @@ Then, do:
 </pre>
 
 The ifconfig should show an "sl0" device.  That's Magic-1.  Try doing a "ping 192.168.0.78" (or whatever IP you've chosen) from the Linux machine and also from another computer on your network.  If that works, do a "ping kernel.org" from Magic-1 to see if packets are being correctly forwarded outside of your local network.  If all goes well (and it probably won't the first time 😀), then you should be able to use ftp to transfer programs between your Magic-1 development system and Magic-1.  Also, there should be a web server running on Magic-1, so try pointing your browser at it from a system in your local system.
+<br><br>
+DNS lookup is done via the "nonamed" daemon in Minix.  It is a very simple program that will first look at the /etc/hosts file for IP address, and then do a DNS lookup request to the name server "gateway".  I use 192.168.0.1 because that is the IP address of my local network router.  You might also change /usr/etc/rc.slip to invoke nonamed as "nonamed -v" to put it into verbose mode so you can see what it is doing.  Also, I found the open-source wireshark program to be useful to get a view of the IP packets going back and forth.  If 192.168.0.1 is already your local router, you might try using another nameserver (such as Google's 8.8.8.8).
 
 ...Bill
