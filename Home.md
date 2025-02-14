@@ -4,7 +4,7 @@ This is an unofficial source of knowledge about the Magic-1 computer and its arc
 The purpose of this project is to collect all the information and interesting facts about this computer.
 I do my best to make sure that the information presented here is reliable and verified. 
 If somewhere there is a mistake, please let me know about it. 
-The creator of Magic-1 is Bill Buzbee, and this is his official website: [www.magic-1.org](www.magic-1.org) & [www.homebrewcpu.com](www.homebrewcpu.com)
+The creator of Magic-1 is Bill Buzbee, and this is his official website: [www.magic-1.org](http://www.magic-1.org) & [www.homebrewcpu.com](http://www.homebrewcpu.com)
 
 The information here will be divided into the following topics:
 * [glossary-of-terms](https://github.com/retrotruestory/M1DEV/wiki/glossary-of-terms)
