@@ -97,6 +97,7 @@ The information here will be divided into the following topics:
 * Configuration/Setup of Magic-1
   - [Serial Line Internet Protocol (SLIP)](https://github.com/retrotruestory/M1DEV/wiki/Serial-Line-Internet-Protocol-(SLIP))
   - Date and Time
+  - [How to change port numbers for ftp and telnet](https://github.com/retrotruestory/M1DEV/wiki/How-to-change-port-numbers-for-ftp-and-telnet)
   - [Configure linux environment to create new programs for Magic-1](https://github.com/retrotruestory/M1DEV/wiki/Configure-linux-environment-to-create-new-programs-for-Magic%E2%80%901)
   - [How to change the setting so that Magic‐1 automatically boots with the network and RAM disk enabled](https://github.com/retrotruestory/M1DEV/wiki/How-to-change-the-setting-so-that-Magic%E2%80%901-automatically-boots-with-the-network-and-RAM-disk-enabled%3F)
 * Using Magic-1
