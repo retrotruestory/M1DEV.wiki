@@ -52,7 +52,7 @@ Let me know if this helps.<br>
 
 ***
 
-after "sudo apt-get install libncurses5-dev" i get it to work :) 
+after "sudo apt-get install libncurses5-dev" and "sudo apt install gcc-multilib" i get it to work :) 
 
 ***
 <pre>
