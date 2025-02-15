@@ -103,7 +103,7 @@ The information here will be divided into the following topics:
 * Using Magic-1
   - Front Panel of Magic-1
   - Entering a program from using the front panel 
-  - Telnet
+  - Telnet [Telnet (windows) , linux (soon)](https://github.com/retrotruestory/M1DEV/wiki/Telnet)
   - [Proper way to exit command line program](https://github.com/retrotruestory/M1DEV/wiki/Proper-way-to-exit-command-line-program)
 * Game's
   - Eliza, (chatbot) command: eliza 
