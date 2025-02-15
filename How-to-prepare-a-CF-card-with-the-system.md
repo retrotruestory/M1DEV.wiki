@@ -5,7 +5,9 @@ Probably different manufacturers have different microcontrollers or at least dif
 <br><br>
 your system -> card reader -> commands for controller -> controller - memory chip 
 <br><br>
-On Linux, to create a copy (image) I used the command dd /dev/sdc1 /magic.iso
+On Linux, to create a copy (image) I used the command dd if=/dev/sdc of=sdimage.img and then dd if=sdimage.img of=/dev/sdc (the image didn't work)<br>
+sudo dd if=/dev/sdb of=/dev/sdc bs=4096 conv=notrunc,noerror status=progress - also did not help
+
 <br><br>
 In windows I used rufus to generate a vhdx image of the cf card
 <br><br>
