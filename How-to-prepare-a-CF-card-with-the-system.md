@@ -2748,3 +2748,41 @@ Error: Invalid/empty slot address: 0
 
 Magic-1 boot loader [IDE Master] #  
 </pre>
+
+
+Need to test This info:<br><br>
+
+https://www.minix3.org/doc/partitions.html
+
+<br>
+
+https://minix1.woodhull.com/current/2.0.4/wwwman/man8/partition.8.html
+
+<br>
+
+https://groups.google.com/g/minix3/c/9Y__od8xIZ0
+
+<br>
+
+https://stackoverflow.com/questions/72088698/why-is-the-size-of-partitions-64m-in-minix-filesystem
+
+<br>
+
+https://minix1.woodhull.com/faq/filesize.html
+
+<br>
+
+https://superuser.com/questions/76044/mounting-minix-filesystem-on-ubuntu
+
+<br>
+
+https://github.com/rafalh/minix_fs
+
+<br>
+
+https://minix1.woodhull.com/faq/mxfromlx.html
+
+<br>
+
+https://manpages.ubuntu.com/manpages/noble/man8/mkfs.minix.8.html 
+
