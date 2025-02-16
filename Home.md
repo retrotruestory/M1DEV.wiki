@@ -37,6 +37,7 @@ The information here will be divided into the following topics:
   - [Ideas for the future](https://github.com/retrotruestory/M1DEV/wiki/Ideas-for-the-future)
 * [Magic-1 instruction set](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-instruction-set)
 * Magic-1 system software
+  - [Cross Development Environment Overview](https://github.com/retrotruestory/M1DEV/wiki/Cross-Development-Environment-Overview)
   - [Minix FTP client](https://github.com/retrotruestory/M1DEV/wiki/Minix-FTP-client)
   - assembler (m1_as), command: as
   - linker (m1_ld), command: ld
