@@ -11,6 +11,7 @@ The information here will be divided into the following topics:
 <br><br>
 * History of the birth of Magic-1
   - Development Diaries
+  - [About Bill Buzbee](https://github.com/retrotruestory/M1DEV/wiki/About-Bill-Buzbee)
 * Magic-1 architecture: 
   - [Magic-1 architecture overview](https://github.com/retrotruestory/M1DEV/wiki/Magic-Architecture-Overview)
   - [Clocks](https://github.com/retrotruestory/M1DEV/wiki/Clocks)
