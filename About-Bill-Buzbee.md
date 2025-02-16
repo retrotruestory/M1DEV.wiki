@@ -1,3 +1,5 @@
+`"The content entirely comes from Bill's home page – I decided to include it here because I believe it shouldn't be missing."`
+
 The important stuff: married,  with three kids and two dogs in a very noisy house.   Grew up in Kansas and moved to Silicon Valley in 1984.  Currently living in Half Moon Bay, a coastal town south of San Francisco.  For the last 20+ years, I've worked as a compiler and language tool software engineer.  Most of that was for Hewlett-Packard - the rest was a four-year stint at a fun startup called Transmeta.
 
 For the last ten years or so, I've specialized in dynamic translation, instrumentation and optimization.
