@@ -88,8 +88,10 @@ The information here will be divided into the following topics:
   - unset bootopts 
 * Basic commands for Minix:
   - su
+  - [adduser](https://github.com/retrotruestory/M1DEV/wiki/adduser)
   - halt
   - [shutdown -h](https://github.com/retrotruestory/M1DEV/wiki/shutdown-%E2%80%90h)
+  - [readclock](https://github.com/retrotruestory/M1DEV/wiki/readclock)
   - date -s MMDDYYHHMM
   - stat
   - tstacks
