@@ -84,7 +84,7 @@ The information here will be divided into the following topics:
   - b 0
   - device c0d0p2
   - set
-  - save
+  - [save](https://github.com/retrotruestory/M1DEV/wiki/Save)
   - unset bootopts 
 * Basic commands for Minix:
   - su
