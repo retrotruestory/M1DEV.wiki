@@ -99,6 +99,7 @@ The information here will be divided into the following topics:
   - [screendump](https://github.com/retrotruestory/M1DEV/wiki/screendump)
   - [update](https://github.com/retrotruestory/M1DEV/wiki/update) (periodically write the buffer cache to disk)
   - [intr](https://github.com/retrotruestory/M1DEV/wiki/intr) (run a command with interrupts enabled)
+  - [mknod](https://github.com/retrotruestory/M1DEV/wiki/mknod) (create a special file)
 * Performance measurement 
   - [Dhrystone](https://github.com/retrotruestory/M1DEV/wiki/Dhrystone)
   - [Sieve of Eratosthenes - a prime number generator](https://github.com/retrotruestory/M1DEV/wiki/Sieve-of-Eratosthenes-%E2%80%90-a-prime-number-generator), command: sieve
