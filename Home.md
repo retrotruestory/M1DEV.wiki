@@ -83,7 +83,7 @@ The information here will be divided into the following topics:
   - p
   - b 0
   - device c0d0p2
-  - set
+  - [set](https://github.com/retrotruestory/M1DEV/wiki/Set)
   - [save](https://github.com/retrotruestory/M1DEV/wiki/Save)
   - unset bootopts 
 * Basic commands for Minix:
@@ -93,6 +93,7 @@ The information here will be divided into the following topics:
   - date -s MMDDYYHHMM
   - stat
   - tstacks
+  - [part](https://github.com/retrotruestory/M1DEV/wiki/Part) (partition table editor)
 * Performance measurement 
   - [Dhrystone](https://github.com/retrotruestory/M1DEV/wiki/Dhrystone)
   - [Sieve of Eratosthenes - a prime number generator](https://github.com/retrotruestory/M1DEV/wiki/Sieve-of-Eratosthenes-%E2%80%90-a-prime-number-generator), command: sieve
