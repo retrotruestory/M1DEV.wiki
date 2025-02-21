@@ -48,6 +48,7 @@ The information here will be divided into the following topics:
   - Generate ANSI C prototypes, command: proto
   - Pascal, command: pascomp
   - Debugger, command: [adb](https://github.com/retrotruestory/M1DEV/wiki/command:-adb)
+  - dis.c - works as a disassembler for object files
   - Tiny Basic, command: tbasic
 * [Magic-1 Boot Process](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Boot-Process)
   - Loading program ([bootloader](https://github.com/retrotruestory/M1DEV/tree/main/Documentation/Bootloader))
