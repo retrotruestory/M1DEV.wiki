@@ -56,6 +56,7 @@ The information here will be divided into the following topics:
 * [Magic-1 microcode](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-microcode)
   - [Microcode Sequencer](https://github.com/retrotruestory/M1DEV/wiki/Microcode-Sequencer)
   - [Fetch Execute Sequence](https://github.com/retrotruestory/M1DEV/wiki/Fetch-Execute-Sequence)
+  - [Magic-1 Microcode example](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Microcode-Example)
 * Creating new software for Magic-1
   - Examples: [Processor Commands](https://github.com/retrotruestory/M1DEV/wiki/Processor-Commands)
   - Examples: [segfault (in C) on Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/example:-segfault-(in-C)-on-Magic%E2%80%901)
