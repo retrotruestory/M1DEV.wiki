@@ -1,0 +1,1 @@
+Yes, "fsck" is only for Minix file systems.  c0d0p0 is *not* a Minix partition and uses a weird custom file system that fsck would not understand.  Linux won't understand Magic-1 disks because they use custom file systems and partitions.
