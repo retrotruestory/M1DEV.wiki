@@ -123,5 +123,6 @@ The information here will be divided into the following topics:
   - Eliza, (chatbot) command: eliza 
 * Photo gallery of Magic-1 computer
 * [Additional information requiring reorganization](https://github.com/retrotruestory/M1DEV/wiki/Additional-information-requiring-reorganization)
-
+* List of questions
+Can you explain the specific role and functionality of the supervisor mode in the Magic-1 computer?
 Currently, all the data here is at the 'create and add' stage. 
