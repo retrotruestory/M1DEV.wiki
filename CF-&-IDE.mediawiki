@@ -1,0 +1,11 @@
+Hi, I'm not sure why some CF cards work and some don't.  I have several brands other than SanDisk that work, but in general I doubt any card with a capacity larger than 256 MB would work.  Magic-1 uses very old IDE protocols, which newer cards may have dropped support for.
+
+As far as Master/Slave IDE/CF, the main thing you need is a dual-connector cable - such as this one:
+
+https://www.aliexpress.us/item/2255801107334931.html?spm=a2g0o.productlist.main.43.b16b46beKEAdW9&algo_pvid=717d648d-c63d-4acf-8bc9-58a9d9dbe181&algo_exp_id=717d648d-c63d-4acf-8bc9-58a9d9dbe181-21&pdp_ext_f=%7B%22order%22%3A%2274%22%2C%22eval%22%3A%221%22%7D&pdp_npi=4%40dis%21USD%212.44%212.44%21%21%212.44%212.44%21%402103244617396505735793225ed66f%2110000015646694424%21sea%21US%21129481876%21X&curPageLogUid=n0vcBTtCPM39&utparam-url=scene%3Asearch%7Cquery_from%3A
+
+Then, you'd need a second IDE2CF adapter.  Here's one on AliExpress that looks like it would work:
+
+https://www.aliexpress.us/item/3256801809419013.html?spm=a2g0o.productlist.main.11.42037c80m7flyX&algo_pvid=6027ca76-8d64-43bd-9563-d6809952a766&algo_exp_id=6027ca76-8d64-43bd-9563-d6809952a766-5&pdp_ext_f=%7B%22order%22%3A%2226%22%2C%22eval%22%3A%221%22%7D&pdp_npi=4%40dis%21USD%211.88%211.88%21%21%211.88%211.88%21%402103245417396510860072042e1c2b%2112000018355771237%21sea%21US%21129481876%21X&curPageLogUid=jhyWvo1Rr1h8&utparam-url=scene%3Asearch%7Cquery_from%3A
+
+Jumper one of the adapters to be master and the other slave and it should work.
