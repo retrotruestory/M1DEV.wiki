@@ -28,7 +28,7 @@ The information here will be divided into the following topics:
   - Device card
   - Control Card
   - Register/ALU card
-  - IDE interface: SD
+  - IDE interface: [CF](https://github.com/retrotruestory/M1DEV/wiki/CF-&-IDE)
   - [How to prepare a CF card with the system](https://github.com/retrotruestory/M1DEV/wiki/How-to-prepare-a-CF-card-with-the-system)
   - POST code displays
   - [EPROM daughter card](https://github.com/retrotruestory/M1DEV/wiki/EPROM-daughter-card) (soon)
