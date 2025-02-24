@@ -30,7 +30,7 @@ The information here will be divided into the following topics:
   - Register/ALU card
   - IDE interface: [CF](https://github.com/retrotruestory/M1DEV/wiki/CF-&-IDE)
   - [How to prepare a CF card with the system](https://github.com/retrotruestory/M1DEV/wiki/How-to-prepare-a-CF-card-with-the-system)
-  - POST code displays
+  - [POST CODE displays](https://github.com/retrotruestory/M1DEV/wiki/POST-CODE)
   - [EPROM daughter card](https://github.com/retrotruestory/M1DEV/wiki/EPROM-daughter-card) (soon)
   - [Debugging Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/Debugging-Magic%E2%80%901) (soon)
   - [eprom programmer](https://github.com/retrotruestory/M1DEV/wiki/eprom-programmer)
