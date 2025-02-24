@@ -90,6 +90,7 @@ The information here will be divided into the following topics:
   - [save](https://github.com/retrotruestory/M1DEV/wiki/Save)
   - unset bootopts 
 * Basic commands for Minix:
+  - [fsck](https://github.com/retrotruestory/M1DEV/wiki/fsck) (disk tool)
   - su
   - [adduser](https://github.com/retrotruestory/M1DEV/wiki/adduser)
   - halt
