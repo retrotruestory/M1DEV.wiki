@@ -14,6 +14,7 @@ The information here will be divided into the following topics:
   - [About Bill Buzbee](https://github.com/retrotruestory/M1DEV/wiki/About-Bill-Buzbee)
 * Magic-1 architecture: 
   - [Magic-1 architecture overview](https://github.com/retrotruestory/M1DEV/wiki/Magic-Architecture-Overview)
+  - [mcode_rec_t structure as defined in mcode.h](https://github.com/retrotruestory/M1DEV/wiki/mcode_rec_t-structure-as-defined-in-mcode.h)
   - [Clocks](https://github.com/retrotruestory/M1DEV/wiki/Clocks)
   - [Internal Busses](https://github.com/retrotruestory/M1DEV/wiki/Internal-Busses)
   - [Registers &-ALUs](https://github.com/retrotruestory/M1DEV/wiki/Registers-&-ALUs)
