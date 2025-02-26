@@ -22,9 +22,11 @@ typedef struct diagnostic_mcode {
 ```
 
 3. **Checkpoint/Restore Mechanism**
+```
 - Ability to save and restore microcode state at any point
 - Useful for debugging and testing new functionalities
 - Requires no hardware modifications, only new microinstructions
+```
 
 4. **Self-Testing Microinstructions**
 ```assembly
@@ -34,13 +36,13 @@ SELF_TEST_SEQUENCE:
    VERIFY_BUSES,    // Buses test
    VERIFY_MEMORY    // Memory test
 ```
-
+```
 These solutions:
 - Require no significant hardware changes
 - Can coexist with Bill's proposal for address space extension
 - Facilitate debugging and testing
 - Increase system reliability
-
+```
 
 Based on the Magic-1 documentation, here are practical steps to implement the proposed ideas:
 
