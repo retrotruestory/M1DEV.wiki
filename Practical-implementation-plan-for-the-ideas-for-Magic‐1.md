@@ -413,3 +413,246 @@ cd /home/buzbee/workspace/M1Dev/PromData
 ```
 
 This implementation allows for extending Magic-1's microcode capabilities while maintaining compatibility with existing code.
+
+## Here's how we could implement Virtual Machine support efficiently:
+
+### 1. Implementation in Bootloader
+```c
+// VM Configuration Structure
+typedef struct vm_config {
+    uint16_t vm_base;         // VM memory base address
+    uint16_t vm_size;         // VM memory size
+    uint16_t vm_entry;        // VM entry point
+    uint8_t vm_ptb;          // VM page table base
+} vm_config_t;
+
+// VM Control Block
+typedef struct vm_control {
+    uint16_t vm_pc;          // Virtual Program Counter
+    uint16_t vm_sp;          // Virtual Stack Pointer
+    uint16_t vm_mdr;         // Virtual Memory Data Register
+    uint8_t vm_status;       // VM Status flags
+    uint8_t *vm_lut;         // VM Lookup Table
+} vm_control_t;
+```
+
+### 2. Memory Management
+```c
+int setup_vm_memory(vm_config_t *cfg) {
+    // Use unassigned memory space 0xFF90-0xFF9F for VM control
+    // Use existing page table mechanisms for isolation
+    if (write_data_pte(cfg->vm_base, cfg->vm_ptb) != 0) {
+        return -1;
+    }
+    return create_boot_image_address_space(cfg->vm_base, cfg->vm_size);
+}
+```
+
+### 3. VM Instruction Handler
+```assembly
+; filepath: /home/buzbee/workspace/M1Dev/non_minix/bootloader/vm_handler.s
+VM_DISPATCH:
+    PUSH A                  ; Save host context
+    PUSH B
+    LD.16 A,(VM_PC)        ; Load virtual PC
+    CALL FETCH_DECODE      ; Get next instruction
+    POP B                  ; Restore host context
+    POP A
+    RET
+```
+
+### 4. Integration with Bootloader
+```c
+int boot_vm(const char *config_file) {
+    vm_config_t cfg;
+    if (load_vm_config(config_file, &cfg) != 0) {
+        return -1;
+    }
+    
+    // Setup VM memory and isolation
+    if (setup_vm_memory(&cfg) != 0) {
+        return -1;
+    }
+    
+    // Initialize VM control block
+    vm_control_t *vm = init_vm_control(&cfg);
+    if (!vm) {
+        return -1;
+    }
+    
+    // Transfer control to VM
+    return execute_vm(vm);
+}
+```
+
+### Efficiency Analysis:
+
+1. **Memory Usage**
+- Uses existing page table mechanism
+- Minimal overhead (control structures < 32 bytes)
+- Efficient memory isolation using hardware support
+
+2. **Performance**
+- Direct hardware access through memory mapping
+- Minimal context switching overhead
+- Uses existing microcode infrastructure
+
+3. **Resource Utilization**
+- Uses unassigned memory space (0xFF90-0xFF9F)
+- Leverages existing EPROM and page table mechanisms
+- No additional hardware required
+
+4. **Limitations**
+- Single VM instance at a time
+- Limited to available physical memory
+- Some performance impact due to virtualization layer
+
+The implementation should work efficiently on Magic-1 because:
+- It uses existing hardware features
+- Minimal memory overhead
+- Direct hardware access where possible
+- Simple context switching mechanism
+
+# Implementing Virtual Machine Support for Magic-1
+
+Here's a detailed implementation approach using the proper file structure and Magic-1 conventions:
+
+### 1. VM Configuration Structure
+
+```c
+typedef struct vm_config {
+    uint16_t base_addr;     // VM memory base
+    uint16_t code_size;     // Size of code segment
+    uint16_t data_size;     // Size of data segment
+    uint16_t stack_size;    // Size of stack segment
+    uint8_t *lut_table;     // Custom LUT for VM
+} vm_config_t;
+```
+
+### 2. VM Control Block
+
+```c
+typedef struct vm_state {
+    uint16_t pc;           // Program counter
+    uint16_t sp;           // Stack pointer
+    uint16_t dp;           // Data pointer
+    uint8_t flags;         // VM status flags
+    uint8_t active_bank;   // Current microcode bank
+} vm_state_t;
+```
+
+### 3. VM Memory Management
+
+```c
+#include "vm_types.h"
+#include "magic1.h"
+
+int setup_vm_memory(vm_config_t *cfg) {
+    // Allocate VM memory regions
+    if (!allocate_vm_segments(cfg)) {
+        return -1;
+    }
+    
+    // Setup page tables for VM isolation
+    if (!setup_vm_page_tables(cfg)) {
+        return -1;
+    }
+    
+    // Initialize VM memory management
+    return init_vm_mmu(cfg);
+}
+```
+
+### 4. VM Microcode Handler
+
+```assembly
+; filepath: /home/buzbee/workspace/M1Dev/non_minix/vm/vm_handler.s
+        .global vm_dispatch
+        .text
+vm_dispatch:
+        PUSH    A               ; Save host context
+        PUSH    B
+        LD.16   A,(vm_pc)      ; Load VM program counter
+        CALL    vm_fetch       ; Fetch next instruction
+        CALL    vm_decode      ; Decode instruction
+        CALL    vm_execute     ; Execute instruction
+        POP     B              ; Restore host context
+        POP     A
+        RET
+```
+
+### 5. VM Configuration Loader
+
+```c
+int load_vm_config(const char *filename, vm_config_t *cfg) {
+    FILE *f = fopen(filename, "r");
+    if (!f) return -1;
+    
+    char line[128];
+    while (fgets(line, sizeof(line), f)) {
+        if (parse_vm_config_line(line, cfg) < 0) {
+            fclose(f);
+            return -1;
+        }
+    }
+    fclose(f);
+    return 0;
+}
+```
+
+### 6. VM Boot Process
+
+```c
+int boot_vm(const char *config_file) {
+    vm_config_t cfg;
+    vm_state_t state;
+    
+    // Load VM configuration
+    if (load_vm_config(config_file, &cfg) != 0) {
+        return -1;
+    }
+    
+    // Setup VM memory and isolation
+    if (setup_vm_memory(&cfg) != 0) {
+        return -1;
+    }
+    
+    // Initialize VM state
+    init_vm_state(&state, &cfg);
+    
+    // Transfer control to VM
+    return start_vm(&state);
+}
+```
+
+### Building and Testing
+
+To build and test the VM implementation:
+
+```bash
+# Compile VM components
+cd /home/buzbee/workspace/M1Dev/non_minix/vm
+make clean
+make
+
+# Update bootloader with VM support
+cd ../bootloader
+make clean
+make
+
+# Create test VM configuration
+echo "0x1000 4096 4096 1024" > vm_config.txt
+echo "0x10;custom_handler_a" >> vm_config.txt
+echo "0x20;custom_handler_b" >> vm_config.txt
+
+# Test VM boot
+./bloader -vm vm_config.txt
+```
+
+This implementation provides:
+- Clean isolation between host and VM
+- Efficient memory management
+- Custom microcode support
+- Minimal performance overhead
+- Easy configuration through text files
+
