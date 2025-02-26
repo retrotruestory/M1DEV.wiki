@@ -128,3 +128,6 @@ The information here will be divided into the following topics:
 * Photo gallery of Magic-1 computer
 * [Additional information requiring reorganization](https://github.com/retrotruestory/M1DEV/wiki/Additional-information-requiring-reorganization)
 * [List of questions](https://github.com/retrotruestory/M1DEV/wiki/List-of-questions:)
+
+* Ideas and changes extending functionality not part of the original Magic-1:
+  - [Implementation of Test Bank and Diagnostic Microinstructions](https://github.com/retrotruestory/M1DEV/wiki/Implementation-of-Test-Bank-and-Diagnostic-Microinstructions)
