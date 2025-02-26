@@ -196,3 +196,68 @@ These additional features would provide:
 - Enhanced debugging features
 - More flexible instruction execution
 
+Here's my proposal for extending Magic-1's capabilities using nested microinstructions technique:
+
+### Nested Microinstructions Architecture
+
+1. **New Microinstruction Structure**
+```c
+typedef struct nested_mcode {
+    unsigned op:8;          // Main operation code
+    unsigned level:2;       // Nesting level (0-3)
+    unsigned link:1;        // Link bit for chaining
+    unsigned ret:1;         // Return bit for nested ops
+    // ... existing mcode fields ...
+} nested_mcode_t;
+```
+
+2. **Nesting Mechanism**
+```assembly
+MAIN_OP:
+    PUSH_CONTEXT         // Save current context
+    SET_LEVEL 1         // Enter nested level 1
+    CALL SUB_OP         // Execute nested operation
+    POP_CONTEXT         // Restore context
+    NEXT_OP            // Continue main sequence
+
+SUB_OP:
+    CHECK_LEVEL        // Verify nesting level
+    DO_OPERATION       // Perform nested operation
+    RET               // Return to caller
+```
+
+3. **Controller Extension**
+```verilog
+module nested_controller (
+    input  wire [7:0] current_op,
+    input  wire [1:0] level,
+    input  wire       link,
+    input  wire       ret,
+    output wire [7:0] next_op
+);
+    // ... implementation ...
+endmodule
+```
+
+### Benefits of this Approach:
+
+1. **Efficient Space Utilization**
+- Ability to reuse the same microinstructions at different nesting levels
+- Reduction of code duplication
+
+2. **Flexibility**
+- Dynamic creation of complex microinstruction sequences
+- Ability to build a library of shared micro-operations
+
+3. **Backward Compatibility**
+- Existing microcode can run at level 0
+- Gradual migration to the new architecture
+
+4. **Memory Savings**
+- Sharing of frequently used sequences
+- Reduced EPROM usage
+
+This solution requires only minor hardware changes (mainly in the controller) and can work in parallel with Bill's proposal for address space extension.
+
+
+
