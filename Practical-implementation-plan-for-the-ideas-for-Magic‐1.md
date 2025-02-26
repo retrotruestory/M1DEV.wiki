@@ -259,5 +259,48 @@ endmodule
 
 This solution requires only minor hardware changes (mainly in the controller) and can work in parallel with Bill's proposal for address space extension.
 
+## New Proposal for Magic-1 Microcode Modifications
+
+
+### Hierarchical Microcode Structure
+
+This approach enables:
+
+1. **Common Microinstruction Sequences**
+```assembly
+// Example of a common sequence for register operations
+REG_OP_SEQUENCE:
+   TO_Z(REG),        // Move register contents to Z bus
+   L(REG,LWORD),     // Latch word
+   NEXT(Fetch)       // Next instruction
+```
+
+2. **Parameterized Micro-operations**
+```c
+typedef struct {
+    unsigned base_op:8;     // Base operation
+    unsigned param1:4;      // Parameter 1 (e.g., source register)
+    unsigned param2:4;      // Parameter 2 (e.g., destination register)
+    // ...remaining microinstruction structure
+} mcode_param_t;
+```
+
+3. **Context-Aware Conditional Microinstructions**
+```assembly
+COND_SEQUENCE:
+   TEST_CONDITION,                // Check condition
+   SAVE_CONTEXT,                 // Save context
+   CBR(condition, target),       // Conditional branch
+   RESTORE_CONTEXT,              // Restore context
+   NEXT(next_sequence)          // Continue
+```
+
+Benefits of this approach:
+- Code size reduction through reuse of common sequences
+- Easier microcode management
+- Conditional execution with context preservation
+- More flexible structure for future extensions
+
+This approach could significantly simplify microcode management while maintaining its efficiency. 
 
 
