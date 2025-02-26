@@ -303,4 +303,113 @@ Benefits of this approach:
 
 This approach could significantly simplify microcode management while maintaining its efficiency. 
 
+## Here's how we could implement the dynamic loading of microinstructions from external memory in Magic-1:
 
+### 1. Modify the Bootloader
+```c
+// Add new structure for dynamic microcode loading
+typedef struct {
+    uint16_t address;     // Target microcode address
+    uint8_t data[56];     // Microinstruction data (56 bits)
+    uint8_t checksum;     // Validation checksum
+} dynamic_mcode_t;
+
+// Add function to load microcode from disk
+int load_dynamic_microcode(uint32_t sector) {
+    uint8_t buffer[512];
+    if (read_sector(sector, buffer) != 0) {
+        return -1;
+    }
+    
+    dynamic_mcode_t* mcode = (dynamic_mcode_t*)buffer;
+    // Verify and load microinstructions
+    while (mcode->address != 0xFFFF) {
+        if (verify_checksum(mcode)) {
+            write_microcode(mcode->address, mcode->data);
+        }
+        mcode++;
+    }
+    return 0;
+}
+```
+
+### 2. Add Support in EPROM Controller
+```verilog
+// Add to control card logic
+
+module dynamic_microcode_loader (
+    input wire clk,
+    input wire load_enable,
+    input wire [8:0] address,
+    input wire [55:0] data,
+    output reg ready
+);
+    // Implementation of dynamic loading logic
+    // ...
+endmodule
+```
+
+### 3. Modify Microcode Structure
+```c
+// Add dynamic loading support to microcode structure
+typedef struct {
+    // ...existing mcode_rec_t fields...
+    unsigned dynamic:1;    // Flag for dynamically loaded instruction
+    unsigned bank:2;      // Bank selection for dynamic loading
+} mcode_rec_t;
+```
+
+### 4. Add Boot Time Support
+```assembly
+; Add to bootloader initialization
+INIT_DYNAMIC_MCODE:
+    LD.16   A, DYNAMIC_MCODE_TABLE    ; Load table address
+    CALL    LOAD_DYNAMIC_MCODE        ; Load initial microcode
+    RET
+```
+
+### 5. Update Intel Hex Generator
+```c
+void write_dynamic_microcode(FILE* f, mcode_rec_t* mcode, int count) {
+    // Add support for dynamic microcode sections
+    fprintf(f, ":02000002%04X%02X\n", DYNAMIC_SEGMENT, checksum);
+    // Write dynamic microcode records
+    // ...
+}
+```
+
+### Implementation Notes:
+
+1. **Memory Layout**:
+- Use unassigned memory areas (0xFF90-0xFF9F) for control registers
+- Store dynamic microcode in available IDE/CF card sectors
+
+2. **Loading Process**:
+- During boot: Load initial dynamic microcode
+- Runtime: Load additional microcode as needed
+- Use existing IDE interface for loading
+
+3. **Safety Considerations**:
+- Implement checksums for validation
+- Maintain fallback microcode in EPROM
+- Add error handling for load failures
+
+4. **Performance**:
+- Cache frequently used dynamic microcode
+- Implement efficient bank switching
+- Minimize load time impact
+
+To test this implementation:
+
+```bash
+# Compile modified bootloader
+cd /home/buzbee/workspace/M1Dev/non_minix/bootloader
+make clean
+make
+
+# Generate test microcode
+cd /home/buzbee/workspace/M1Dev/PromData
+./gen_files.pl microcode.htm ./Autogen/
+```
+
+This implementation allows for extending Magic-1's microcode capabilities while maintaining compatibility with existing code.
