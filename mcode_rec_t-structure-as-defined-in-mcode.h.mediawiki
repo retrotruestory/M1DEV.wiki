@@ -1,0 +1,141 @@
+Below is a detailed explanation of each field in the mcode_rec_t structure as defined in mcode.h:
+
+1. **unsigned next:8;**  
+   - This 8‑bit field specifies the address of the next micro‐operation to execute.  
+   - Special values:  
+     • 0x00 means “use the output of the priority encoder”  
+     • 0xff means “use IR[0..7]” (the regular opcode)  
+     • Combined with extra logic (like testing for IR==0xff) it provides a full 9‑bit address for microcode sequencing.
+
+2. **unsigned latch:4;**  
+   - A 4‑bit field that controls which register (or signal) gets latched.  
+   - The comments list the possible values:  
+     • 0x0: none  
+     • 0x1: latch the most-significant word (MSW, flag nibble only, from Z)  
+     • 0x2: latch C  
+     • 0x3: latch PC  
+     • 0x4: latch DP  
+     • 0x5: latch SP  
+     • 0x6: latch A  
+     • 0x7: latch B  
+     • 0x8: latch MDR (from Z)  
+     • 0x9: latch PTB  
+     • 0xa: A low placeholder  
+     • 0xb: A high placeholder  
+     • 0xc: B low placeholder  
+     • 0xd: C low placeholder  
+     • 0xe: SSP placeholder  
+     • 0xf: latch IR_REG (using IR[5..7])
+
+3. **unsigned lmar:1;**  
+   - A 1‑bit field to latch the MAR (Memory Address Register); when set, this signal causes the MAR to update.
+
+4. **unsigned lmdrlo:1;**  
+   - A 1‑bit field that signals to latch the low (lo) 8‑bit part of the MDR from the data bus.
+
+5. **unsigned lmdrhi:1;**  
+   - Similarly, a 1‑bit field that indicates to latch the high (hi) part of the MDR from the data bus.
+
+6. **unsigned emdrlo:1;**  
+   - This field, when set, drives the data bus with the low portion of MDR.
+
+7. **unsigned emdrhi:1;**  
+   - This field drives the data bus with the high portion of MDR when it is set.
+
+8. **unsigned priv:1;**  
+   - A flag indicating that the microinstruction is privileged. If set, the instruction may only be executed in a privileged mode.
+
+9. **unsigned lmode:1;**  
+   - This bit latches the “mode” bit (M) in the MSW (most-significant word); it controls some aspect of operating mode.
+
+10. **unsigned lpaging:1;**  
+    - When set, this bit latches the paging enable bit found in the MSW, which can affect virtual memory mapping.
+
+11. **unsigned misc:4;**  
+    - A 4‑bit field for miscellaneous control signals. Only one of these signals is active at a time. The defined values are:  
+      • 0x0: none  
+      • 0x1: (undocumented or reserved)  
+      • 0x2: halt  
+      • 0x3: (unused)  
+      • 0x4: trap on overflow  
+      • 0x5: latch a page table entry (PTE)  
+      • 0x6: set ALU flags (from ALU operation)  
+      • 0x7: init_inst (clear MDR, move PC to TPC, latch IR)  
+      • 0x8: right shift ALU output  
+      • 0x9: DMA acknowledge  
+      • 0xa: latch the interrupt enable bit (MSW[ie])  
+      • 0xb: perform a branch  
+      • 0xc: latch MSW[in_trap]  
+      • 0xd: commit state  
+      • 0xe – 0xf: (reserved/unused)
+
+12. **unsigned e_l:4;**  
+    - A 4‑bit field controlling which element is enabled on the L bus. The possible selections are:  
+      • 0x0: MAR  
+      • 0x1: MSW  
+      • 0x2: C  
+      • 0x3: PC  
+      • 0x4: DP  
+      • 0x5: SP  
+      • 0x6: A  
+      • 0x7: B  
+      • 0x8: MDR  
+      • 0x9: PTB  
+      • 0xa: SSP  
+      • 0xb: TPC  
+      • 0xc–0xe: (unused)  
+      • 0xf: IR_BASE which is computed as 4 + IR[6..7]
+
+13. **unsigned e_r:2;**  
+    - A 2‑bit field for selecting which input to drive the R bus. The values are:  
+      • 0x0: use MDR  
+      • 0x1: use immediate value  
+      • 0x2: use fault code/encoder output  
+      • 0x3: (reserved/undefined)
+
+14. **unsigned immval:2;**  
+    - A 2‑bit field specifying an immediate value to be used by the instruction. The enumerated values are:  
+      • 0x0: 0  
+      • 0x1: 1  
+      • 0x2: -2  
+      • 0x3: -1
+
+15. **unsigned aluop_size:1;**  
+    - A bit that selects the size for the ALU operation:  
+      • 0 indicates a 16‑bit operation  
+      • 1 indicates an 8‑bit operation
+
+16. **unsigned aluop:2;**  
+    - A 2‑bit field that selects which ALU operation to perform. The options are:  
+      • 0x0: operation dictated by IR[1..3]  
+      • 0x1: AND  
+      • 0x2: SUBTRACT  
+      • 0x3: ADD
+
+17. **unsigned carry:1;**  
+    - A flag that sets the carry input for the ALU. A 0 means a 0 is used, a 1 means use the carry bit from the MSW.
+
+18. **unsigned l_size:1;**  
+    - This bit indicates the size for the latch operation:  
+      • 0 means latch a byte  
+      • 1 means latch a word
+
+19. **unsigned br_sense:1;**  
+    - A branch sense flag that determines whether the branch condition should be negated.  
+    - The comments list several branch condition codes (like eq, lt, le, etc.) that are used depending on whether this bit is set.
+
+20. **unsigned user_ptb:1;**  
+    - A 1‑bit flag that allows overriding the page table base for user mode. When set, the user-specified PTB is used.
+
+21. **unsigned code_ptb:1;**  
+    - A 1‑bit flag to select between regions of the page table:  
+      • 0 selects the data region  
+      • 1 selects the code region
+
+Finally, the declaration:  
+```c
+extern mcode_rec_t mcode_store[512];
+```  
+- This declares an external array named mcode_store with 512 elements of type mcode_rec_t. Each element represents one microinstruction in the microcode store (assuming the microcode is implemented in 512x8 bipolar PROMs as mentioned in the comments).
+
+This structure packs all the control signals and addressing information needed to define a microinstruction for the Magic-1 system. Each field uses a specific number of bits so that the entire microinstruction word can be stored compactly, fitting the hardware constraints of the PROMs used.
