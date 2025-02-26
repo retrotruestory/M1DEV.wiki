@@ -7,8 +7,7 @@ If somewhere there is a mistake, please let me know about it.
 The creator of Magic-1 is Bill Buzbee, and this is his official website: [www.magic-1.org](http://www.magic-1.org) & [www.homebrewcpu.com](http://www.homebrewcpu.com)
 
 The information here will be divided into the following topics:
-* [glossary-of-terms](https://github.com/retrotruestory/M1DEV/wiki/glossary-of-terms)
-<br><br>
+* [Glossary of terms](https://github.com/retrotruestory/M1DEV/wiki/glossary-of-terms)
 * History of the birth of Magic-1
   - Development Diaries
   - [About Bill Buzbee](https://github.com/retrotruestory/M1DEV/wiki/About-Bill-Buzbee)
