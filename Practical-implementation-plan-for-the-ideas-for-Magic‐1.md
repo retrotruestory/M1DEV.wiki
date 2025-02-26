@@ -259,6 +259,125 @@ endmodule
 
 This solution requires only minor hardware changes (mainly in the controller) and can work in parallel with Bill's proposal for address space extension.
 
+
+# Analysis and Implementation of Magic-1 Bootloader Size Limitations
+
+## Current Limitations Analysis
+
+The bootloader size limitation in Magic-1 comes from:
+1. Fixed memory layout starting code at 0x0000
+2. Data segment starting at 0x2E00
+3. "Code and data overlap" error when code grows too large
+
+## Proposed Solutions
+
+### 1. Modify Memory Layout
+
+```makefile
+CC = clcc
+CFLAGS = -c -O2        # Enable optimizations
+LDFLAGS = -m -d 0x4000 # Increase space for code section
+
+all: bloader bloader.hex bloader.bin
+
+...existing code...
+```
+
+### 2. Optimize Code Structure
+
+```c
+// Optimize memory usage with shared buffers
+static char shared_buffer[512];
+
+// Use inline for frequently called small functions
+static inline void optimize_critical_function(void) {
+    // Implementation
+}
+
+// Remove redundant variables
+void load_boot_image(void) {
+    // Use shared_buffer instead of local arrays
+    read_sector(0, shared_buffer);
+    ...existing code...
+}
+```
+
+### 3. Reorganize Assembly Sections
+
+```assembly
+        .section .text
+        // Critical initialization code
+        
+        .section .text.cold
+        // Less frequently used code
+        
+        .section .data
+        // Read-write data
+```
+
+### 4. Implementation Steps
+
+1. **Update Memory Map**:
+```bash
+# Check current memory usage
+m1_size bloader.o
+
+# Generate detailed memory map
+m1_ld -m -d 0x4000 -o bloader bcrt0.o bloader.o -lc -le crtn.o > memory.map
+```
+
+2. **Modify Linker Script**:
+```linker
+SECTIONS
+{
+    . = 0x0000;
+    .text : {
+        *(.text)
+        *(.text.*)
+    }
+    . = 0x4000;
+    .data : {
+        *(.data)
+        *(.bss)
+    }
+}
+```
+
+3. **Test Implementation**:
+```bash
+# Compile with new settings
+cd /home/buzbee/workspace/M1Dev/non_minix/bootloader
+make clean
+make
+
+# Verify size
+m1_size bloader
+
+# Test bootloader
+./test_bootloader.sh
+```
+
+### 5. Memory Layout Verification
+
+```c
+void verify_memory_layout(void) {
+    extern char _text_start[], _text_end[];
+    extern char _data_start[];
+    
+    printf("Text: 0x%04x - 0x%04x\n", 
+           (uint16_t)_text_start, (uint16_t)_text_end);
+    printf("Data: 0x%04x\n", (uint16_t)_data_start);
+}
+```
+
+This implementation:
+- Increases available code space
+- Optimizes memory usage
+- Maintains compatibility with Magic-1 architecture
+- Provides verification tools
+- Allows for future growth
+
+
 ## New Proposal for Magic-1 Microcode Modifications
 
 
