@@ -129,6 +129,7 @@ The information here will be divided into the following topics:
 * [List of questions](https://github.com/retrotruestory/M1DEV/wiki/List-of-questions:)
 
 * Ideas and changes extending functionality, not a part of the original Magic-1:
+  - [Analysis and Implementation of Magic-1 Bootloader Size Limitations](https://github.com/retrotruestory/M1DEV/wiki/Analysis-and-Implementation-of-Magic%E2%80%901-Bootloader-Size-Limitations)
   - [Implementation of Test Bank and Diagnostic Microinstructions](https://github.com/retrotruestory/M1DEV/wiki/Implementation-of-Test-Bank-and-Diagnostic-Microinstructions)
   - [Double the microcode store from 512 to 1024 entries](https://github.com/retrotruestory/M1DEV/wiki/it-would-be-possible-to-double-the-microcode-store-from-512-to-1024-entries)
   - [Practical implementation plan for the ideas for Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/Practical-implementation-plan-for-the-ideas-for-Magic%E2%80%901)
