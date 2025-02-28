@@ -130,3 +130,43 @@ This comprehensive approach:
 * Avoids conflicts between code and data sections.
 
 These modifications effectively address the main cause of size limitations, offering both immediate and long-term solutions for the Magic-1 bootloader.
+
+## UPDATE FEB 28 23:20
+
+Based on the memory layout information from both files, I can help determine the maximum safe value for the linker's `-d` parameter:
+
+1. Current limitations and constraints:
+- ROM code space: `0x0000 - 0x3FFF` (16KB)
+- Device SRAM: `0x4000 - 0x7FFF` (16KB)
+- Original data segment starts at: `0x307a`
+- Current proposed value in documentation: `0x4000`
+
+2. Analysis:
+- The maximum theoretical value would be `0x3FFF` since that's the end of ROM code space
+- However, we need to leave some space for:
+  * Data segment
+  * BSS section
+  * Stack initialization
+  * Vectors and interrupt handlers
+
+3. Recommended safe maximum value:
+```makefile
+CC = clcc
+CFLAGS = -c -O2     # Enable optimizations
+LDFLAGS = -m -d 0x3800  # Safe maximum value
+```
+
+Explanation:
+- `0x3800` leaves 2KB (0x800 bytes) for data/BSS/stack
+- This provides approximately 14KB for code (0x0000-0x3800)
+- Setting it higher (closer to 0x3FFF) could cause:
+  * Data/code overlap issues
+  * Stack corruption
+  * Initialization problems
+  * Interrupt vector conflicts
+
+The value `0x3800` provides a good balance between:
+- Maximum code space
+- Safe data segment placement
+- Required system overhead
+- Future expansion needs
