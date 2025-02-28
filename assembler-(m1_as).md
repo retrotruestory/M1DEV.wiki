@@ -89,3 +89,59 @@ This instruction set provides a complete environment for systems programming, wi
 - Control flow
 - System calls/privileged operations
 - Bit manipulation
+
+
+## Here's a detailed overview of how M1 assembly code works:
+
+### Basic M1 Assembly Syntax
+```nasm
+// Basic instruction format
+label:    instruction    operands    ; comment
+
+// Example with data definition
+        .cseg           ; Code segment
+        .global _main   ; Global label declaration
+_main:  
+        enter   4       ; Function prologue
+        ld.16   a,#1234 ; Load immediate value
+```
+
+### Key Assembler Directives
+```nasm
+.cseg     # Start code segment
+.dseg     # Start data segment
+.global   # Declare global symbol
+.defb     # Define byte
+.defw     # Define word
+.equ      # Define constant
+```
+
+### Common Address Modes
+```nasm
+ld.8  a,#42        # Immediate value
+ld.16 a,(dp)       # Direct addressing
+ld.8  a,(b)        # Register indirect
+ld.16 a,4(sp)      # Base + displacement
+```
+
+### Example Function
+```nasm
+        .global _example
+_example:
+        enter   8           ; Setup stack frame
+        push    a           ; Save register
+        ld.16   a,6(sp)    ; Load parameter
+        add.16  a,#1       ; Add 1
+        pop     a          ; Restore register
+        leave              ; Restore stack frame
+        ret               ; Return
+```
+
+The assembler supports:
+- Labels and symbols
+- Multiple segments (code, data)
+- Local and global scope
+- Expressions in operands
+- Relocatable code generation
+- Symbol table generation
+
