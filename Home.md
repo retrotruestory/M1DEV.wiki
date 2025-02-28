@@ -133,3 +133,4 @@ The information here will be divided into the following topics:
   - [Implementation of Test Bank and Diagnostic Microinstructions](https://github.com/retrotruestory/M1DEV/wiki/Implementation-of-Test-Bank-and-Diagnostic-Microinstructions)
   - [Double the microcode store from 512 to 1024 entries](https://github.com/retrotruestory/M1DEV/wiki/it-would-be-possible-to-double-the-microcode-store-from-512-to-1024-entries)
   - [Practical implementation plan for the ideas for Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/Practical-implementation-plan-for-the-ideas-for-Magic%E2%80%901)
+  - [Magic-1 Bootloader Optimization Analysis (Tested and works)](Magic%E2%80%901-Bootloader-Optimization-Analysis-(Tested-and-works))
