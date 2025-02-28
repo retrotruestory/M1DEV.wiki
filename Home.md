@@ -127,7 +127,8 @@ The information here will be divided into the following topics:
 * Photo gallery of Magic-1 computer
 * [Additional information requiring reorganization](https://github.com/retrotruestory/M1DEV/wiki/Additional-information-requiring-reorganization)
 * [List of questions](https://github.com/retrotruestory/M1DEV/wiki/List-of-questions:)
-
+* Source code analysis (software layer):
+  - [Memory ranges used in Bootloader code](https://github.com/retrotruestory/M1DEV/wiki/Memory-ranges-used-in-this-Bootloader-code)
 * Ideas and changes extending functionality, not a part of the original Magic-1:
   - [Analysis and Implementation of Magic-1 Bootloader Size Limitations](https://github.com/retrotruestory/M1DEV/wiki/Analysis-and-Implementation-of-Magic%E2%80%901-Bootloader-Size-Limitations)
   - [Implementation of Test Bank and Diagnostic Microinstructions](https://github.com/retrotruestory/M1DEV/wiki/Implementation-of-Test-Bank-and-Diagnostic-Microinstructions)
