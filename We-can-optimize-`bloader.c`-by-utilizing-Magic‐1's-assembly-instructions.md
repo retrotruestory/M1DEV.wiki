@@ -72,3 +72,80 @@ Note that this is a simplified example - a full implementation would need carefu
 - Device access synchronization
 
 The key is using Magic-1's specialized instructions like `memcopy`, `ldcode`, and block operations to reduce the number of individual memory accesses and take advantage of the hardware acceleration features.
+
+Let me help you optimize the bootloader code using Magic-1's native assembly instructions. Here are all possible optimization approaches:
+
+1. **Direct Assembly Optimization**
+   - Replace critical C functions with assembly
+   - Use block operations for memory transfers
+   - Optimize register usage
+   - Use specialized Magic-1 instructions
+
+2. **Hybrid C/Assembly Approach**
+   - Keep main logic in C
+   - Create assembly routines for performance-critical sections
+   - Use inline assembly in C code
+
+3. **Memory Management Optimization**
+   - Use direct memory addressing
+   - Optimize page table access
+   - Use block copy instructions
+
+Let's implement the first approach - optimizing sector reading with assembly:
+
+```nasm
+        .cseg
+        .global _fast_read_sector
+        
+_fast_read_sector:
+        enter   4               ; Setup stack frame
+        
+        ; Get parameters from stack
+        ld.16   a,6(sp)        ; Load sector number
+        ld.16   b,8(sp)        ; Load buffer address
+        
+        ; Save registers we'll use
+        push    c
+        
+        ; Setup IDE parameters
+        ld.8    a,0xB0         ; IDE command register
+        st.8    0xFFB0(dp),a   ; Select master drive
+        
+        ; Transfer size is 512 bytes
+        ld.16   c,512          ; Set transfer count
+        
+        ; Start transfer loop
+.loop:
+        memcopy                 ; Use hardware assisted copy
+        sub.16  c,2            ; Decrement count
+        br.ne   .loop          ; Continue if not done
+        
+        ; Restore registers
+        pop     c
+        
+        leave                   ; Restore stack frame
+        ret
+
+        .end
+```
+
+To use this optimized version, modify the C code:
+
+```c
+extern void fast_read_sector(uint16_t sector, void* buffer);
+
+void read_sector(unsigned int sector, void *buffer) {
+    #ifdef USE_OPTIMIZED
+        fast_read_sector(sector, buffer);
+    #else
+        // ... existing code ...
+    #endif
+}
+```
+
+This optimization:
+1. Uses `memcopy` instruction for fast block transfers
+2. Minimizes register usage
+3. Uses hardware-assisted copy operations
+4. Reduces function call overhead
+
