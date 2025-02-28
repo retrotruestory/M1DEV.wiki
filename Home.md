@@ -40,7 +40,7 @@ The information here will be divided into the following topics:
 * Magic-1 system software
   - [Cross Development Environment Overview](https://github.com/retrotruestory/M1DEV/wiki/Cross-Development-Environment-Overview)
   - [Minix FTP client](https://github.com/retrotruestory/M1DEV/wiki/Minix-FTP-client)
-  - assembler (m1_as), command: as
+  - assembler (m1_as), command: [as](https://github.com/retrotruestory/M1DEV/wiki/assembler-(m1_as))
   - linker (m1_ld), command: ld
   - clcc is the Magic-1's C compiler, command: cc
   - small C (compiler for a subset of C), command: scc
