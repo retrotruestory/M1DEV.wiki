@@ -126,5 +126,5 @@ The VM could be extended to support:
 - Just-in-time compilation
 - Multiple interpreted languages
 - Direct hardware access control
-- Debug capabilities
+- [Debug capabilities](https://github.com/retrotruestory/M1DEV/wiki/Debug-capabilities)
 
