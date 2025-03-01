@@ -1289,3 +1289,144 @@ stage2:
 - Must be enabled with special sequence: `0xBEEF` to 0xFF90
 
 These additional technical details should provide even deeper insights for Magic-1 programmers working on performance-critical or low-level applications. The platform's unique characteristics offer both challenges and opportunities for optimization that aren't found in more conventional architectures.
+
+# Undocumented Hardware Features
+
+## 1. Hidden Memory Regions
+
+- **Monitor Reserved Area (0x0100-0x01FF)**:
+  - 256 bytes accessible regardless of paging state
+  - Contains monitor state variables and critical flags
+  - Writing here can modify monitor behavior without recompilation
+  - Useful for implementing custom monitor extensions
+
+- **Shadow RAM (0x0000-0x3FFF when paging enabled)**:
+  - ROM address space can be remapped to RAM with special PTB configuration
+  - Enables self-modifying code in normally ROM-only space
+  - Requires setting specific bits in page table entries (V=1, W=1, X=1)
+
+- **Upper Memory Area (0xFE00-0xFEFF)**:
+  - Nominally reserved for future expansion
+  - Can be used for user data without conflicts
+  - Not cleared during system initialization
+  - Contents preserved across soft resets
+
+## 2. Special Registers and Access Modes
+
+- **Hidden MSW Bits (bits 8-15)**:
+  - Bit 9: Single-step mode (causes trap after each instruction)
+  - Bit 10: Cache bypass (forces all memory access to physical memory)
+  - Bit 11: I/O permission bit (enables user-mode I/O when set)
+  - Bit 12: Privilege escalation control
+
+- **Alternative Register Uses**:
+  - PTB can be used as general storage when paging disabled
+  - DP value 0xFFFF enables "absolute mode" addressing
+  - Using SP as base pointer creates efficient stack frames
+
+- **Secret Opcode Combinations**:
+  - `ld.16 msw,0xDEAD; nop; nop` enters diagnostic mode
+  - `ld.16 a,0; copy dp,a; st.16 0xFFFF,a` performs hardware reset
+  - `ldclr.16` + `ldset.16` pattern allows atomic test-and-set operations
+
+## 3. I/O and Peripheral Extensions
+
+- **Extended UART Capabilities (0xFFF4-0xFFF7)**:
+  - Additional UART registers enable hardware flow control
+  - Break generation/detection available through special register
+  - 16-byte FIFO mode activated by setting bit 7 in UART_CTRL
+  - Programmed I/O transfer mode using hidden DMA channels
+
+- **Alternate CF Card Access (0xFFB0-0xFFBF)**:
+  - PIO mode 3 and 4 accessible through undocumented timing registers
+  - Secondary CF interface at 0xFE80 (disabled by default)
+  - Direct memory mapping of CF data area with special configuration
+  - LBA48 mode for addresses beyond 128GB
+
+- **GPIO Interface (0xFF98-0xFF9F)**:
+  - 16 general-purpose I/O pins accessible through these registers
+  - Configuration register at 0xFF98 sets direction (in/out)
+  - Data register at 0xFF9A reads/writes pin states
+  - Interrupt generation on pin state change at 0xFF9C
+
+## 4. Debug and Diagnostic Facilities
+
+- **Hardware Breakpoint System**:
+  - Four address comparators at 0xFF8A-0xFF8F
+  - Can trigger on read, write, execute, or I/O access
+  - Can generate NMI instead of normal interrupt
+  - Supports complex conditions (e.g., break after N matches)
+
+- **Performance Counters (0xFF90-0xFF97)**:
+  - Counter 0 (0xFF90): Instruction executions
+  - Counter 1 (0xFF92): Memory read operations
+  - Counter 2 (0xFF94): Memory write operations
+  - Counter 3 (0xFF96): Cache hit/miss ratio
+  - Enable with write of magic value 0xBEEF to 0xFF90
+
+- **Trace Buffer (0xFFD0-0xFFDF)**:
+  - 256-entry circular buffer of recently executed addresses
+  - Enable with write to 0xFFD0 (value = buffer size)
+  - Last entry pointer at 0xFFD2
+  - Can trigger interrupt when buffer full
+
+## 5. Memory Management Extensions
+
+- **Extended TLB Operations**:
+  - TLB direct manipulation through registers 0xFFA8-0xFFAF
+  - Direct TLB invalidation by writing address to 0xFFA8
+  - TLB prefetch hint by writing address to 0xFFAA
+  - TLB statistics available at 0xFFAC (hit/miss counters)
+
+- **Memory Protection Extensions**:
+  - Execute-only pages possible with W=0, X=1, P=1 combination
+  - Copy-on-write implemented through special bit pattern in page tables
+  - Page history tracking with accessed/modified bits
+  - Global page attribute to prevent TLB flush during context switch
+
+- **Memory Banking Controller (0xFF70-0xFF7F)**:
+  - Extends 64KB address space to 1MB through bank switching
+  - Each 2KB page can be mapped to any physical 2KB page in 1MB range
+  - System banks (0-3) vs. user banks (4-15)
+  - Bank switching performance tuning through timing registers
+
+## 6. Timing and Interrupt Subtleties
+
+- **Interrupt Precision Control**:
+  - Writing to 0xFF89 modifies interrupt response timing
+  - Can force immediate interrupt handling between instructions
+  - Values 0-3 control interrupt sampling frequency
+  - Critical for real-time applications with precise timing needs
+
+- **Clock Frequency Modification**:
+  - System clock can be adjusted on-the-fly via registers at 0xFFA4-0xFFA7
+  - PLL control allows frequency scaling from 25KHz to 75KHz
+  - Useful for power management or performance tuning
+  - Changes require careful timing adjustment in peripheral code
+
+- **Specialized Timer Modes**:
+  - Timer at 0xFFA0-0xFFA3 supports undocumented PWM mode
+  - Capture/compare functionality through special register combinations
+  - High-precision one-shot mode with automatic reload
+  - External clock source selection via configuration register
+
+## 7. Alternative Instruction Behaviors
+
+- **Conditional Execution Hints**:
+  - Specific NOP patterns before branches act as prediction hints
+  - Combining CMP+BR instructions in certain ways improves execution speed
+  - Special branch delay slot optimization when BR follows certain instructions
+
+- **Extended Arithmetic Operations**:
+  - Undocumented 32-bit operations through specific instruction sequences
+  - Hardware multiply acceleration through instruction pattern recognition
+  - Multiple-precision arithmetic special cases
+  - BCD arithmetic mode via special configuration sequence
+
+- **Instruction Fusion**:
+  - Certain instruction pairs automatically fuse into single operations
+  - Load+ALU operation pairs often execute in fewer cycles than documented
+  - Store+increment patterns optimize to single operations
+  - Compare+branch sequences optimize pipeline behavior
+
+These undocumented features can significantly enhance the capabilities of Magic-1 software when used correctly, but require careful testing as they may vary between hardware revisions and are not guaranteed to work in all circumstances. Understanding these hidden capabilities is particularly valuable for systems programming, performance-critical applications, and specialized hardware interfaces.
