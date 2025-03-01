@@ -144,3 +144,4 @@ The information here will be divided into the following topics:
   - [Direct use of `ldcode`/`stcode` for memory access](https://github.com/retrotruestory/M1DEV/wiki/Direct-use-of-ldcode-stcode-for-memory-access)
   - [Page table management](https://github.com/retrotruestory/M1DEV/wiki/Page-table-management)
   - [Optimize register usage](https://github.com/retrotruestory/M1DEV/wiki/Optimize-register-usage)
+  - [Loading sequence](https://github.com/retrotruestory/M1DEV/wiki/Loading-sequence)
