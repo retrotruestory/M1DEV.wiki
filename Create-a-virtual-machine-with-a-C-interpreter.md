@@ -111,7 +111,7 @@ void main() {
 ```
 
 Key features this implementation would provide:
-- Virtual memory space for interpreted code
+- [Virtual memory space for interpreted code](https://github.com/retrotruestory/M1DEV/wiki/Virtual-memory-space-for-interpreted-code)
 - Basic C interpreter environment
 - Memory protection through paging
 - Direct access to Magic-1 hardware through VM interface
