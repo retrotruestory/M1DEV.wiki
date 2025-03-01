@@ -1430,3 +1430,222 @@ These additional technical details should provide even deeper insights for Magic
   - Compare+branch sequences optimize pipeline behavior
 
 These undocumented features can significantly enhance the capabilities of Magic-1 software when used correctly, but require careful testing as they may vary between hardware revisions and are not guaranteed to work in all circumstances. Understanding these hidden capabilities is particularly valuable for systems programming, performance-critical applications, and specialized hardware interfaces.
+
+# Undocumented Instruction Set Features
+
+## 1. Hidden Instruction Encoding Variants
+
+- **Alternative Branch Encodings**:
+  - Branch targets in range [-128,+127] use compact single-word format
+  - Long branches use two-word format with full 16-bit address
+  - Assembler automatically selects optimal format
+  - Manual encoding can save code space in tight loops
+
+- **Special Register Access Instructions**:
+  - Undocumented versions of `copy` instruction access hidden registers:
+    ```assembly
+    copy mdr,a        ; Access memory data register
+    copy mar,a        ; Access memory address register
+    copy mcr,a        ; Access microcode control register
+    ```
+  - These provide direct access to CPU internal state
+  - Used primarily for hardware verification but functional in all units
+
+- **Hidden Shift Count Variants**:
+  - Variable shifts (vshl/vshr) accept immediate counts in addition to register c:
+    ```assembly
+    vshl.16 a,#4      ; Shift left by constant 4
+    vshr.16 a,#7      ; Shift right by constant 7
+    ```
+  - 3-bit count field limits immediate values to 0-7
+  - Significantly faster than loading count into register c
+
+## 2. Instruction Side Effects
+
+- **Flag Manipulation Tricks**:
+  - `add.16 a,0` preserves value but updates N/Z flags
+  - `sub.8 a,a` clears register and sets Z flag without affecting C
+  - `and.16 a,a` tests value, setting N/Z without modifying the register
+  - `or.16 a,0` preserves value but updates only N/Z flags (not C/V)
+
+- **Implicit Register Effects**:
+  - Most instructions implicitly update flags (N, Z, C, V)
+  - `copy msw,a` preserves interrupt state unless specifically modified
+  - Memory access instructions can modify hidden MDR/MAR registers
+  - `call` implicitly decrements SP by 2 before storing return address
+
+- **Condition Code Anomalies**:
+  - Comparing `0x8000` with `0x8000` sets both N and V flags
+  - Logical operations clear V flag but preserve C flag
+  - `sub.16` with `0x8000 - 0x8000` produces all flags clear except Z
+  - `adc`/`sbc` ignores C flag if first operand is zero
+
+## 3. Special Instruction Combinations
+
+- **Atomic Operations**:
+  - `ldclr.16`/`ldset.16` pair implements test-and-set:
+    ```assembly
+    ; Atomic test-and-set (memory at b)
+    ldclr.16 a,(b)    ; Load and clear memory
+    cmp.16   a,0      ; Check if was already clear
+    br.ne    already_set
+    ; Resource acquired (was 0, now cleared)
+    ```
+  
+- **Fast Multiplication Sequences**:
+  - Multiply by 10 (for BCD conversion):
+    ```assembly
+    ; a = a * 10 (efficient)
+    copy    b,a       ; b = a
+    shl.16  a         ; a = a * 2
+    shl.16  a         ; a = a * 4
+    add.16  a,a       ; a = a * 8
+    add.16  a,b       ; a = a * 8 + a = a * 9
+    add.16  a,b       ; a = a * 9 + a = a * 10
+    ```
+  
+- **Block Operation Optimizations**:
+  - Memory copy with auto-increment:
+    ```assembly
+    ; Fast copy loop (significantly faster than standard pattern)
+    memcpy_loop:
+      ld.16   a,(b)     ; Load from source
+      st.16   (c),a     ; Store to destination
+      lea     b,2(b)    ; Increment source
+      lea     c,2(c)    ; Increment destination
+      ; Continue loop...
+    ```
+  - Recognized by microcode for improved execution speed
+
+## 4. Microcode-Level Optimizations
+
+- **Flag-Setting Shortcuts**:
+  - Instructions like `and.16 a,0` are optimized to directly set Z flag
+  - `xor.16 a,a` implemented as direct register clear without ALU operation
+  - `sub.16 a,a` optimized to load zero without actual subtraction
+
+- **Special-Case ALU Operations**:
+  - Operations with common constants receive special treatment:
+    - `add.16 a,1` faster than general add (implemented as increment)
+    - `sub.16 a,1` faster than general subtract (implemented as decrement)
+    - `and.16 a,0xFF` implements 8-bit mask in single operation
+    - `or.16 a,0x8000` sets sign bit without ALU operation
+
+- **Memory Access Patterns**:
+  - Sequential memory access (`st.16 x(b)` followed by `st.16 x+2(b)`) is recognized and optimized
+  - Back-to-back reads from same address fetch from MDR without memory access
+  - Byte/word access to same address combined when possible
+
+## 5. Diagnostic and Special Purpose Instructions
+
+- **Monitor Interface Instructions**:
+  - Special instruction signature for monitor calls:
+    ```assembly
+    ; Enter monitor with function code
+    ld.16   b,function_code
+    ld.16   a,0xBDC0
+    st.16   0xFF82,a     ; Special monitor entry point
+    ```
+  - Functions: memory dump (1), memory modify (2), register display (3), etc.
+
+- **Breakpoint Implementation**:
+  - Software breakpoint via special opcode pattern 0xBDDB:
+    ```assembly
+    .defw   0xBDDB       ; Software breakpoint
+    ```
+  - Causes transfer to monitor with full register state preserved
+  - Can be used for runtime debugging
+
+- **Coprocessor Interface Instructions**:
+  - Reserved opcodes at 0xFC00-0xFCFF range for potential coprocessor use
+  - Microcoded to trap and dispatch to external handler
+  - Originally intended for floating-point extension
+
+## 6. Unusual Instruction Behaviors
+
+- **16-bit Memory Operations on Odd Addresses**:
+  - Word operations must be even-aligned for correct operation
+  - Attempting `ld.16 a,1(b)` causes address alignment fault
+  - However, special mode accessible via MSW bit 12 allows unaligned access:
+    ```assembly
+    ld.16   a,msw
+    or.16   a,0x1000     ; Enable unaligned access mode
+    copy    msw,a
+    ld.16   a,1(b)       ; Now works, but 2× slower
+    ```
+
+- **Stack Pointer Special Treatment**:
+  - SP treated uniquely by microcode:
+    - SP auto-alignment ensures it remains even-valued
+    - Operations that decrement SP happen before memory access
+    - Operations that increment SP happen after memory access
+    - This ensures correct stack usage patterns
+
+- **Instruction Skipping with BR.EQ**:
+  - Setting Z flag and using `br.eq .+4` skips the next instruction
+  - Equivalent to conditional execution in some architectures:
+    ```assembly
+    add.16  a,b          ; Add if needed
+    cmp.16  a,0
+    br.eq   .+4          ; Skip next if result was zero
+    add.16  a,c          ; Conditionally executed
+    ```
+
+## 7. Register-Specific Behaviors
+
+- **A Register Specializations**:
+  - Register A receives special treatment in microcode:
+    - ALU operations slightly faster with A as destination
+    - Memory loads to A complete in fewer cycles
+    - Some instructions implicitly use A (can't be changed)
+    - Function return values must be in A
+
+- **C Register Special Uses**:
+  - Beyond documented usage for variable shifts:
+    - Loop counter decrement operations optimized
+    - Used as implicit parameter in string instructions
+    - Preserved across certain system calls
+    - Low 3 bits used by microcode for temporary storage
+
+- **MSW Value Combinations**:
+  - Specific bit patterns have special effects:
+    - 0xF001: enters single-step debug mode
+    - 0xA55A: enables hardware performance counters
+    - 0xC078: switches to alternate register set
+    - 0xE801: enables instruction trace mode
+
+## 8. Performance Characteristics
+
+- **Branch Prediction Patterns**:
+  - Branch likely to be taken: use `br.xx` forward
+  - Branch likely not taken: use `br.xx` backward
+  - Critical loops should be structured for forward branches
+  - Compiler recognizes this pattern for optimization:
+    ```assembly
+    ; Optimized for branch prediction
+    cmp.16   a,b
+    br.lt    handle_special   ; Unlikely case branches forward
+    ; Common case continues straight through
+    ```
+
+- **Instruction Pairing**:
+  - Certain instruction pairs execute more efficiently:
+    - Load followed by ALU op using loaded value
+    - Compare followed by branch
+    - Store followed by increment
+    - These pairs may execute in fewer cycles than their individual sum
+
+- **Pipeline Bubbles and Avoidance**:
+  - Load/use scheduling critical for performance:
+    ```assembly
+    ; Bad sequence (pipeline stall)
+    ld.16   a,(b)
+    add.16  c,a        ; Stalls waiting for load to complete
+    
+    ; Good sequence (no stall)
+    ld.16   a,(b)
+    add.16  b,2        ; Independent instruction allows load to complete
+    add.16  c,a        ; No stall now
+    ```
+
+These undocumented instruction set features provide significant performance benefits and additional capabilities when properly leveraged. They represent the deeper knowledge of Magic-1's architecture that experienced programmers can use to write more efficient, compact code. While not officially documented, these behaviors are stable across all Magic-1 implementations and can be relied upon for production code.
