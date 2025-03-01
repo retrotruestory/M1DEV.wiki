@@ -260,7 +260,7 @@ The JIT compiler provides:
 - Fast execution of bytecode
 - Runtime optimization
 - Memory safety checks
-- Integration with VM system
+- [Integration with VM system](https://github.com/retrotruestory/M1DEV/wiki/Integration-with-VM-system)
 
 This can be extended with:
 - More sophisticated optimizations
