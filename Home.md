@@ -143,3 +143,4 @@ The information here will be divided into the following topics:
   - [Using `memcopy` instruction for block data transfers](https://github.com/retrotruestory/M1DEV/wiki/Using-memcopy-instruction-for-block-data-transfers)
   - [Direct use of `ldcode`/`stcode` for memory access](https://github.com/retrotruestory/M1DEV/wiki/Direct-use-of-ldcode-stcode-for-memory-access)
   - [Page table management](https://github.com/retrotruestory/M1DEV/wiki/Page-table-management)
+  - [Optimize register usage](https://github.com/retrotruestory/M1DEV/wiki/Optimize-register-usage)
