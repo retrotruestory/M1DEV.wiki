@@ -123,7 +123,7 @@ Considerations:
 4. Hardware access would need to be controlled
 
 The VM could be extended to support:
-- Just-in-time compilation
+- [Just-in-time compilation](https://github.com/retrotruestory/M1DEV/wiki/Just%E2%80%90in%E2%80%90time-compilation)
 - Multiple interpreted languages
 - [Direct hardware access control](https://github.com/retrotruestory/M1DEV/wiki/Direct-hardware-access-control)
 - [Debug capabilities](https://github.com/retrotruestory/M1DEV/wiki/Debug-capabilities)
