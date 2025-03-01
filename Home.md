@@ -136,5 +136,6 @@ The information here will be divided into the following topics:
   - [Practical implementation plan for the ideas for Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/Practical-implementation-plan-for-the-ideas-for-Magic%E2%80%901)
   - [Magic-1 Bootloader Optimization Analysis (Tested and works)](Magic%E2%80%901-Bootloader-Optimization-Analysis-(Tested-and-works))
   - [We can optimize `bloader.c` by utilizing Magic‐1's assembly instructions](https://github.com/retrotruestory/M1DEV/wiki/We-can-optimize-%60bloader.c%60-by-utilizing-Magic%E2%80%901's-assembly-instructions)
+* NEW
   - [Create assembly routines for performance-critical sections](https://github.com/retrotruestory/M1DEV/wiki/Create-assembly-routines-for-performance%E2%80%90critical-sections)
    - [Use inline assembly in C code](https://github.com/retrotruestory/M1DEV/wiki/Example-of-using-inline-assembly-in-C-code-for-Magic%E2%80%901)
