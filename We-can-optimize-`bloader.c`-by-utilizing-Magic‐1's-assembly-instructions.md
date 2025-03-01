@@ -84,7 +84,7 @@ Let me help you optimize the bootloader code using Magic-1's native assembly ins
 2. **Hybrid C/Assembly Approach**
    - Keep main logic in C
    - [Create assembly routines for performance-critical sections](https://github.com/retrotruestory/M1DEV/wiki/Create-assembly-routines-for-performance%E2%80%90critical-sections)
-   - Use inline assembly in C code
+   - [Use inline assembly in C code](https://github.com/retrotruestory/M1DEV/wiki/Example-of-using-inline-assembly-in-C-code-for-Magic%E2%80%901)
 
 3. **Memory Management Optimization**
    - Use direct memory addressing
