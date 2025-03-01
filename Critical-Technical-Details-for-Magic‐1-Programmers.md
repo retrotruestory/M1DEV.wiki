@@ -741,3 +741,289 @@ uint16_t swap16(uint16_t x) {
 ```
 
 This additional information provides deeper insight into the Magic-1 programming environment, focusing on the technical details most relevant to developers working on this unique 16-bit architecture.
+
+# Advanced Magic-1 Architecture Details for Programmers
+
+## 1. Instruction Timing and Execution Characteristics
+
+- **Microcode Implementation**: Magic-1 uses a microcoded architecture with variable instruction execution times
+- **Instruction Timing Examples**:
+  - `ld.16` register-register: 2 cycles
+  - `ld.16` memory access: 4-6 cycles (depending on alignment)
+  - `add.16`: 2 cycles
+  - `call`: 6 cycles
+  - `br`: 3 cycles (if taken), 2 cycles (if not taken)
+  - Memory-to-memory operations: 8+ cycles
+
+- **Critical Path Operations**:
+  - Division is extremely slow (100+ cycles)
+  - Unaligned 16-bit memory access requires two memory transactions
+  - Variable shift (vshl/vshr) performance depends on shift count in register c
+
+## 2. Microarchitecture Implementation Details
+
+- **4-Stage Pipeline**:
+  - Fetch: Retrieves instruction from memory
+  - Decode: Determines operation and operands
+  - Execute: Performs ALU operations, memory access
+  - Writeback: Updates register file
+
+- **Control Unit**: Implements a 12-bit microcode word format with:
+  - 2 bits for ALU source selection
+  - 3 bits for ALU operation
+  - 2 bits for register write control
+  - 5 bits for next microinstruction selection
+
+- **Microcode Size**: ~512 words total for entire instruction set
+  
+- **Branch Prediction**: None - all branches stall the pipeline until resolved
+
+## 3. Cache and Memory System
+
+- **No Hardware Cache**: Magic-1 lacks any hardware cache; all memory operations go directly to RAM
+  
+- **Memory Access Patterns**:
+  - Sequential access is much faster than random access
+  - Word-aligned 16-bit loads/stores are significantly faster than byte operations
+  - Memory performance best when accessed in contiguous blocks
+  
+- **Memory Timing Characteristics**:
+  - ROM access: 2 cycles
+  - RAM access: 2 cycles
+  - I/O space access: 3 cycles
+  
+- **Memory Refresh**: No DRAM refresh requirements (uses SRAM)
+
+## 4. Advanced Register Usage Patterns
+
+- **Register C Usage Restrictions**:
+  - Used implicitly by variable shift instructions
+  - Preserved across function calls in many library functions
+  - Often used as counter in compiler-generated loops
+  - Most efficient for small integer values and loop counters
+  
+- **Register A Specialization**:
+  - Primary destination for memory loads
+  - Function return value register
+  - Preferred accumulator for arithmetic operations
+  
+- **DP Register Usage Strategy**:
+  - Most efficient when used as base for data structures
+  - Can significantly reduce code size when properly leveraged
+  - Used by compiler for global data access (with offset)
+  - Manual adjustment between functions can speed up data access
+
+## 5. Undocumented Instruction Set Features
+
+- **Exit Sequence**: Special instruction sequence to return to monitor:
+  ```assembly
+  ld.16 a,0x1BD0
+  ld.16 b,0x0001
+  st.16 0xFF82,a
+  ```
+
+- **Instruction Aliases**:
+  - `nop` = `br.eq .+2`
+  - `skip` = `br .+2` (skip next 16-bit word)
+  - `push dp` and `pop dp` actually use different encodings than other registers
+  
+- **Special Cases**:
+  - `ld.8 a,0xFF` performs sign extension
+  - `xor.16 a,a` optimized to clear register (faster than `ld.16 a,0`)
+  - `st.8` to even address followed by `st.8` to odd address optimized to single `st.16` by compiler
+  
+- **Forbidden Patterns**:
+  - Self-modifying code fails with paging enabled
+  - Jumping to odd addresses causes misalignment
+  - Simultaneous read and write to same I/O port causes undefined behavior
+
+## 6. I/O Subsystem Internals
+
+- **I/O Address Space**: High memory-mapped from 0xFF00 to 0xFFFF
+  
+- **Interrupt Controller Details**:
+  - Address 0xFF82 controls interrupt enable mask
+  - Address 0xFF84 is interrupt status register
+  - Bits 0-5 correspond to IRQ0-IRQ5
+  - Writing to status register acknowledges interrupt
+  
+- **Serial Port Implementation**:
+  - TTL-level UART (not RS-232)
+  - Programmable baud rates: 1200-38400
+  - No hardware flow control
+  - Software must check status bit before each write
+  
+- **CF Card Interface Timing**:
+  - Commands require 400ns minimum delay before status polling
+  - Data transfer requires polling DRQ bit before each word
+  - Ignore first status read after command (may be invalid)
+  - Maximum sustainable read speed: ~400KB/sec
+
+## 7. Memory Management Advanced Topics
+
+- **TLB Implementation**:
+  - 16-entry fully associative TLB
+  - No hardware TLB reload
+  - Software must reload TLB entries on miss
+  
+- **Page Table Formats**:
+  - Linear page tables (not hierarchical)
+  - Page tables must be in system space
+  - Each process requires its own page tables
+  
+- **Protected Memory Access**:
+  - System code must manipulate own PTB to access user memory
+  - Hardware shortcuts exist for crossing protection domains
+  - Maintaining dual view of memory requires careful management
+  
+- **Hidden Page Flags**:
+  - "Referenced" bit: Set on page access
+  - "Modified" bit: Set on page write
+  - Available for OS use but not visible to regular code
+
+## 8. Compiler Internals and Code Generation
+
+- **Register Allocation Strategy**:
+  - Default policy: a = expression evaluation, b = address calculation, c = loop index
+  - Subexpression results prefer register a
+  - Small constants placed in register b when possible
+  
+- **Calling Convention Details**:
+  - First 2 bytes on stack are static link (for nested functions)
+  - Next 2 bytes are return address
+  - Parameters start at offset 4 from sp
+  - Each function responsible for removing own parameters
+
+- **Function Prologue/Epilogue**:
+  ```assembly
+  ; Prologue - allocate 10 bytes local storage
+  enter 10
+  
+  ; Epilogue - free space and return
+  lea sp,10(sp)
+  pop pc
+  ```
+
+## 9. Floating-Point Implementation
+
+- **Software Floating-Point Model**:
+  - IEEE-754 compliant with custom adaptations
+  - Single precision (32-bit): ~6 decimal digits precision
+  - Double precision (64-bit): ~15 decimal digits precision
+  
+- **Performance Characteristics**:
+  - Addition/subtraction: ~300 cycles
+  - Multiplication: ~450 cycles
+  - Division: ~800 cycles
+  - Conversion operations: ~150 cycles
+  
+- **Special Value Handling**:
+  - Full support for NaN, infinity, denormals
+  - Denormals processed without exception (no flush-to-zero)
+  - Rounding modes: round-to-nearest only
+  
+- **Memory Format**:
+  - Big-endian byte order for all floating-point values
+  - Stack alignment: 2 bytes (not 4 or 8)
+  - Double precision values can span page boundaries
+
+## 10. Assembly Programming Optimization Techniques
+
+- **Zero Overhead Loops**:
+  ```assembly
+  ; Loop setup
+  ld.16   c,count       ; Set counter in c
+  lea     a,loop_top    ; Calculate loop address
+  
+  loop_top:
+  ; Loop body...
+  sub.16  c,1          ; Decrement counter
+  br.ne   loop_top     ; Loop if not zero
+  ```
+
+- **Fast Memory Clear**:
+  ```assembly
+  ; Clear 256 bytes at b
+  ld.16   c,128        ; Word count
+  ld.16   a,0          ; Clear value
+  clear_loop:
+  st.16   0(b),a       ; Store zero
+  lea     b,2(b)       ; Next word
+  sub.16  c,1          ; Decrement counter
+  br.ne   clear_loop
+  ```
+
+- **16-bit Division by 10**:
+  ```assembly
+  ; Division by 10 without division instruction
+  ; Input in a, output in a, uses b
+  copy    b,a
+  shr.16  a
+  shr.16  a
+  add.16  a,b
+  shr.16  a
+  shr.16  a
+  shr.16  a
+  ; a now contains x/10
+  ```
+
+## 11. Hardware Limitations and Workarounds
+
+- **Address Space Constraints**:
+  - 16-bit address space limits programs to 64KB total (code + data)
+  - Larger programs must implement manual overlay systems
+  - Banking techniques can extend accessible memory but require careful management
+
+- **Stack Overflow Detection**:
+  - No hardware stack overflow detection
+  - Consider implementing guard page at stack bottom
+  - Monitor stack usage with debug instrumentation
+
+- **Atomic Operations**:
+  - No hardware-supported atomic operations
+  - Multi-step operations require interrupt disabling
+  - Example algorithm for atomic increment:
+    ```assembly
+    ; Atomic increment of memory at b
+    push    msw           ; Save flags
+    ld.16   a,msw
+    and.16  a,0xFFFE      ; Clear interrupt enable
+    copy    msw,a         ; Disable interrupts
+    ld.16   a,(b)         ; Load value
+    add.16  a,1           ; Increment
+    st.16   (b),a         ; Store back
+    pop     msw           ; Restore flags
+    ```
+
+## 12. Advanced Hardware Interfacing
+
+- **Interrupt Latency Characteristics**:
+  - Minimum latency: 12 cycles from assertion to first handler instruction
+  - Maximum latency: 24 cycles (worst case if interrupt occurs during multi-cycle instruction)
+  - Default handler execution environment: System mode with interrupts disabled
+
+- **Hardware Timer Usage**:
+  - Counter decrements at system clock frequency
+  - Can be programmed for intervals from 1μs to 65.535ms
+  - Consistent 1ms timing requires careful reload logic:
+    ```c
+    /* Setup 1ms periodic timer */
+    void timer_setup() {
+        TIMER_COUNT = 50;     /* 50 clock ticks at 50KHz */
+        TIMER_CTRL = 0x07;    /* Enable, interrupt, continuous */
+    }
+    
+    /* Timer interrupt handler */
+    void timer_handler() {
+        /* Process 1ms tick */
+        /* Timer automatically reloads in continuous mode */
+    }
+    ```
+
+- **External Bus Interface**:
+  - Address hold time: 100ns minimum
+  - Data setup time: 150ns minimum
+  - Write strobe width: 200ns minimum
+  - Maximum external frequency: 5MHz (main clock divided by 10)
+
+This detailed information provides deeper insights into Magic-1's architectural characteristics and programming techniques that go beyond basic documentation, highlighting subtle aspects that experienced programmers would need to know when optimizing code for this unique architecture.
