@@ -2017,7 +2017,7 @@ These undocumented instruction set features provide significant performance bene
 
 These undocumented features provide substantial performance benefits and additional capabilities when properly utilized. Knowledge of these features can dramatically improve the efficiency and capabilities of software running on the Magic-1 architecture. However, they should be used with caution as they may not be supported in all hardware revisions or future implementations.
 
-Collecting workspace informationFiltering to most relevant information### Critical Assessment of Data Compliance in magic-1-all.md
+### Critical Assessment of Data Compliance in magic-1-all.md
 
 #### Confirmed Information (Highly Reliable)
 
