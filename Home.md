@@ -141,3 +141,4 @@ The information here will be divided into the following topics:
   - [Use inline assembly in C code](https://github.com/retrotruestory/M1DEV/wiki/Example-of-using-inline-assembly-in-C-code-for-Magic%E2%80%901)
   - [Use specialized Magic-1 instructions](https://github.com/retrotruestory/M1DEV/wiki/Using-specialized-Magic%E2%80%901-instructions)
   - [Using `memcopy` instruction for block data transfers](https://github.com/retrotruestory/M1DEV/wiki/Using-memcopy-instruction-for-block-data-transfers)
+  - [Direct use of `ldcode`/`stcode` for memory access](https://github.com/retrotruestory/M1DEV/wiki/Direct-use-of-ldcode-stcode-for-memory-access)
