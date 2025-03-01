@@ -20,6 +20,7 @@ The information here will be divided into the following topics:
   - [Architectural Verification Test Suite](https://github.com/retrotruestory/M1DEV/wiki/Architectural-Verification-Test-Suite)
   - [24‐point summary of the Magic 1 computer architecture](https://github.com/retrotruestory/M1DEV/wiki/24%E2%80%90point-summary-of-the-Magic-1-computer-architecture)
   - [Unassigned resources](https://github.com/retrotruestory/M1DEV/wiki/Unassigned-resources)
+  - [Critical Technical Details for Magic‐1 Programmers](https://github.com/retrotruestory/M1DEV/wiki/Critical-Technical-Details-for-Magic%E2%80%901-Programmers)
 * Magic-1 Construction
   - [Schematics](https://github.com/retrotruestory/M1DEV/tree/main/Documentation/Schematics)
   - [List of IC's / parts list - BOM](https://github.com/retrotruestory/M1DEV/wiki/List-of-ICs----parts-list-(BOM))
