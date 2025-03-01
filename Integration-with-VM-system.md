@@ -234,7 +234,7 @@ Key features:
    - Memory mapping
 
 2. **Resource Management**
-   - Device virtualization
+   - [Device virtualization](https://github.com/retrotruestory/M1DEV/wiki/Device-virtualization)
    - Memory protection
    - State preservation
    - Stack switching
