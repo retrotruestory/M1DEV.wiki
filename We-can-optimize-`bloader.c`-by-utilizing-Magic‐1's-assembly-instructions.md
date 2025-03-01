@@ -79,7 +79,7 @@ Let me help you optimize the bootloader code using Magic-1's native assembly ins
    - Replace critical C functions with assembly
    - Use block operations for memory transfers
    - Optimize register usage
-   - Use specialized Magic-1 instructions
+   - [Use specialized Magic-1 instructions](https://github.com/retrotruestory/M1DEV/wiki/Using-specialized-Magic%E2%80%901-instructions)
 
 2. **Hybrid C/Assembly Approach**
    - Keep main logic in C
