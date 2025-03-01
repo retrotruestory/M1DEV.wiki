@@ -68,7 +68,7 @@ Note that this is a simplified example - a full implementation would need carefu
 
 - Error handling
 - Interrupt states 
-- Page table management
+- [Page table management](https://github.com/retrotruestory/M1DEV/wiki/Page-table-management)
 - Device access synchronization
 
 The key is using Magic-1's specialized instructions like `memcopy`, `ldcode`, and block operations to reduce the number of individual memory accesses and take advantage of the hardware acceleration features.
