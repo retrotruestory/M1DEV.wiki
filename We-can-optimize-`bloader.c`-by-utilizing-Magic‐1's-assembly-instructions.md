@@ -57,7 +57,7 @@ void copy_string(char *dst, const char *src) {
 
 The optimizations include:
 
-1. Using `memcopy` instruction for block data transfers
+1. [Using `memcopy` instruction for block data transfers](https://github.com/retrotruestory/M1DEV/wiki/Using-memcopy-instruction-for-block-data-transfers)
 2. Direct use of `ldcode`/`stcode` for memory access
 3. Hardware-assisted string operations 
 4. Efficient register usage (A, B, C registers)
