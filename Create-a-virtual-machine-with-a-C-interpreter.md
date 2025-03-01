@@ -119,7 +119,7 @@ Key features this implementation would provide:
 Considerations:
 1. Memory management would need careful planning
 2. Performance would be slower than native code
-3. Would need to implement system calls for VM
+3. [Would need to implement system calls for VM](https://github.com/retrotruestory/M1DEV/wiki/Would-need-to-implement-system-calls-for-VM)
 4. Hardware access would need to be controlled
 
 The VM could be extended to support:
