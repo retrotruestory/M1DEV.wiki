@@ -148,3 +148,4 @@ The information here will be divided into the following topics:
   - [Optimize register usage](https://github.com/retrotruestory/M1DEV/wiki/Optimize-register-usage)
   - [Loading sequence](https://github.com/retrotruestory/M1DEV/wiki/Loading-sequence)
   - [Implementing an Instruction Cache for Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/Implementing-an-Instruction-Cache-for-Magic%E2%80%901)
+  - [Novel Magic-1 Optimization Techniques Based on Documented Architecture](https://github.com/retrotruestory/M1DEV/wiki/Novel-Magic%E2%80%901-Optimization-Techniques-Based-on-Documented-Architecture)
