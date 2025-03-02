@@ -151,3 +151,4 @@ The information here will be divided into the following topics:
   - [Novel Magic-1 Optimization Techniques Based on Documented Architecture](https://github.com/retrotruestory/M1DEV/wiki/Novel-Magic%E2%80%901-Optimization-Techniques-Based-on-Documented-Architecture)
   - [Additional Undocumented Magic-1 Features](https://github.com/retrotruestory/M1DEV/wiki/Additional-Undocumented-Magic%E2%80%901-Features)
   - [Comprehensive Analysis of Magic-1 Architecture and Bootloader](https://github.com/retrotruestory/M1DEV/wiki/Comprehensive-Analysis-of-Magic%E2%80%901-Architecture-and-Bootloader)
+  - [Magic‐1 Page Table Flags](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Page-Table-Flags)
