@@ -153,3 +153,4 @@ The information here will be divided into the following topics:
   - [Comprehensive Analysis of Magic-1 Architecture and Bootloader](https://github.com/retrotruestory/M1DEV/wiki/Comprehensive-Analysis-of-Magic%E2%80%901-Architecture-and-Bootloader)
   - [Magic‐1 Page Table Flags](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Page-Table-Flags)
   - [Details for Magic‐1 Bootloader](https://github.com/retrotruestory/M1DEV/wiki/Details-for-Magic%E2%80%901-Bootloader)
+  - [Using the Front Panel Switches in Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/Using-the-Front-Panel-Switches-in-Magic%E2%80%901)
