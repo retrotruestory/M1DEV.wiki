@@ -150,3 +150,4 @@ The information here will be divided into the following topics:
   - [Implementing an Instruction Cache for Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/Implementing-an-Instruction-Cache-for-Magic%E2%80%901)
   - [Novel Magic-1 Optimization Techniques Based on Documented Architecture](https://github.com/retrotruestory/M1DEV/wiki/Novel-Magic%E2%80%901-Optimization-Techniques-Based-on-Documented-Architecture)
   - [Additional Undocumented Magic-1 Features](https://github.com/retrotruestory/M1DEV/wiki/Additional-Undocumented-Magic%E2%80%901-Features)
+  - [Comprehensive Analysis of Magic-1 Architecture and Bootloader](https://github.com/retrotruestory/M1DEV/wiki/Comprehensive-Analysis-of-Magic%E2%80%901-Architecture-and-Bootloader)
