@@ -4673,3 +4673,895 @@ This implementation provides:
 3. Scripts to easily build and run the ROM and tests
 
 In the next step, we can work on adding more advanced features like a symbolic debugger or a simple assembler for the Magic-1 architecture.
+
+# Step 11: Implementing a Magic-1 Assembler
+
+Let's create a simple assembler for Magic-1 to make writing programs easier. This will allow us to write assembly code instead of having to manually encode instructions.
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <ctype.h>
+
+// Maximum line length for input files
+#define MAX_LINE_LENGTH 1024
+
+// Maximum number of labels
+#define MAX_LABELS 1000
+
+// Maximum number of output bytes
+#define MAX_OUTPUT_SIZE 65536 // 64KB
+
+// Label structure
+typedef struct {
+    char name[64];
+    uint16_t address;
+} Label;
+
+// Global variables
+Label labels[MAX_LABELS];
+int label_count = 0;
+
+uint8_t output_buffer[MAX_OUTPUT_SIZE];
+uint16_t output_pos = 0;
+
+// Instruction definitions
+// Instruction groups
+#define OP_GROUP_ALU   0x00  // 00xxxxxx - ALU operations
+#define OP_GROUP_MEM   0x40  // 01xxxxxx - Memory operations
+#define OP_GROUP_FLOW  0x80  // 10xxxxxx - Flow control
+#define OP_GROUP_IO    0xC0  // 11xxxxxx - I/O operations
+
+// ALU operations (bits 6-4)
+#define ALU_ADD     0x00  // 000xxxxx - Add
+#define ALU_SUB     0x10  // 001xxxxx - Subtract
+#define ALU_AND     0x20  // 010xxxxx - AND
+#define ALU_OR      0x30  // 011xxxxx - OR
+#define ALU_XOR     0x40  // 100xxxxx - XOR
+#define ALU_CMP     0x50  // 101xxxxx - Compare (set flags only)
+#define ALU_SHL     0x60  // 110xxxxx - Shift left
+#define ALU_SHR     0x70  // 111xxxxx - Shift right
+
+// Memory operations
+#define MEM_LD      0x40  // 01000xxx - Load from memory
+#define MEM_ST      0x48  // 01001xxx - Store to memory
+#define MEM_LDI     0x50  // 01010xxx - Load immediate
+#define MEM_PUSH    0x58  // 01011xxx - Push to stack
+#define MEM_POP     0x60  // 01100xxx - Pop from stack
+#define MEM_LDX     0x68  // 01101xxx - Load indexed
+#define MEM_STX     0x70  // 01110xxx - Store indexed
+
+// Flow control operations
+#define FLOW_JMP    0x80  // 1000xxxx - Jump unconditional
+#define FLOW_JZ     0x84  // 1000x1xx - Jump if zero
+#define FLOW_JNZ    0x88  // 1000x10x - Jump if not zero
+#define FLOW_JC     0x8C  // 1000x11x - Jump if carry
+#define FLOW_JNC    0x90  // 1001xxxx - Jump if not carry
+#define FLOW_CALL   0xA0  // 1010xxxx - Call subroutine
+#define FLOW_RET    0xB0  // 1011xxxx - Return from subroutine
+#define FLOW_RTI    0xB8  // 1011x1xx - Return from interrupt
+#define FLOW_INT    0xC0  // 1100xxxx - Software interrupt
+
+// I/O operations
+#define IO_IN       0xC8  // 11001xxx - Input from port
+#define IO_OUT      0xD0  // 11010xxx - Output to port
+#define IO_CLI      0xD8  // 11011xxx - Clear interrupt flag
+#define IO_STI      0xE0  // 11100xxx - Set interrupt flag
+#define IO_PCON     0xE8  // 11101xxx - Page control operations
+#define IO_SYS      0xF0  // 11110xxx - System operations
+
+// Function prototypes
+void add_label(const char* name, uint16_t address);
+int find_label(const char* name);
+int parse_register(const char* reg);
+int parse_number(const char* str, uint16_t* value);
+int assemble_instruction(char* line);
+int assemble_file(const char* input_file, const char* output_file);
+
+// Add a label to the label table
+void add_label(const char* name, uint16_t address) {
+    if (label_count >= MAX_LABELS) {
+        fprintf(stderr, "Error: Too many labels\n");
+        exit(1);
+    }
+    
+    strncpy(labels[label_count].name, name, sizeof(labels[label_count].name) - 1);
+    labels[label_count].address = address;
+    label_count++;
+}
+
+// Find a label in the label table
+int find_label(const char* name) {
+    for (int i = 0; i < label_count; i++) {
+        if (strcmp(labels[i].name, name) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Parse a register name (R0-R7)
+int parse_register(const char* reg) {
+    if (reg[0] == 'R' || reg[0] == 'r') {
+        if (reg[1] >= '0' && reg[1] <= '7' && reg[2] == '\0') {
+            return reg[1] - '0';
+        }
+    }
+    return -1;
+}
+
+// Parse a number in decimal or hex
+int parse_number(const char* str, uint16_t* value) {
+    char* end;
+    if (strncmp(str, "0x", 2) == 0 || strncmp(str, "0X", 2) == 0) {
+        *value = (uint16_t)strtol(str + 2, &end, 16);
+    } else {
+        *value = (uint16_t)strtol(str, &end, 10);
+    }
+    
+    return (end != str && *end == '\0');
+}
+
+// Emit a byte to the output buffer
+void emit_byte(uint8_t byte) {
+    if (output_pos >= MAX_OUTPUT_SIZE) {
+        fprintf(stderr, "Error: Output buffer overflow\n");
+        exit(1);
+    }
+    output_buffer[output_pos++] = byte;
+}
+
+// Emit a word (16-bit value) to the output buffer
+void emit_word(uint16_t word) {
+    emit_byte((word >> 8) & 0xFF);
+    emit_byte(word & 0xFF);
+}
+
+// Trim leading and trailing whitespace
+char* trim(char* str) {
+    char* end;
+    
+    // Trim leading space
+    while(isspace(*str)) str++;
+    
+    if(*str == 0)  // All spaces?
+        return str;
+    
+    // Trim trailing space
+    end = str + strlen(str) - 1;
+    while(end > str && isspace(*end)) end--;
+    
+    // Write new null terminator
+    *(end + 1) = 0;
+    
+    return str;
+}
+
+// Assemble an instruction
+int assemble_instruction(char* line) {
+    char* token;
+    char* opcode;
+    char* arg1 = NULL;
+    char* arg2 = NULL;
+    char* arg3 = NULL;
+    
+    // Extract the instruction
+    opcode = strtok(line, " \t,");
+    if (opcode) {
+        arg1 = strtok(NULL, " \t,");
+        if (arg1) {
+            arg2 = strtok(NULL, " \t,");
+            if (arg2) {
+                arg3 = strtok(NULL, " \t,");
+            }
+        }
+    }
+    
+    if (!opcode) {
+        return 0;  // Empty line
+    }
+    
+    // Convert to uppercase
+    for (char *p = opcode; *p; ++p) *p = toupper(*p);
+    
+    // Handle ALU instructions
+    if (strcmp(opcode, "ADD") == 0) {
+        if (!arg1 || !arg2) {
+            fprintf(stderr, "Error: ADD requires two arguments\n");
+            return -1;
+        }
+        
+        int reg_dst = parse_register(arg1);
+        if (reg_dst < 0) {
+            fprintf(stderr, "Error: Invalid destination register '%s'\n", arg1);
+            return -1;
+        }
+        
+        int src_reg;
+        if (arg2[0] == 'R' || arg2[0] == 'r') {
+            src_reg = parse_register(arg2);
+            if (src_reg < 0) {
+                fprintf(stderr, "Error: Invalid source register '%s'\n", arg2);
+                return -1;
+            }
+            // ADD Rx, Ry (direct)
+            emit_byte(ALU_ADD | (reg_dst << 2));
+            emit_byte(src_reg);
+        } else {
+            // ADD Rx, #imm
+            uint16_t imm;
+            if (!parse_number(arg2, &imm)) {
+                fprintf(stderr, "Error: Invalid immediate value '%s'\n", arg2);
+                return -1;
+            }
+            emit_byte(ALU_ADD | (reg_dst << 2) | 0x03);  // Use immediate mode
+            emit_word(imm);
+        }
+    }
+    // SUB instruction
+    else if (strcmp(opcode, "SUB") == 0) {
+        if (!arg1 || !arg2) {
+            fprintf(stderr, "Error: SUB requires two arguments\n");
+            return -1;
+        }
+        
+        int reg_dst = parse_register(arg1);
+        if (reg_dst < 0) {
+            fprintf(stderr, "Error: Invalid destination register '%s'\n", arg1);
+            return -1;
+        }
+        
+        int src_reg;
+        if (arg2[0] == 'R' || arg2[0] == 'r') {
+            src_reg = parse_register(arg2);
+            if (src_reg < 0) {
+                fprintf(stderr, "Error: Invalid source register '%s'\n", arg2);
+                return -1;
+            }
+            // SUB Rx, Ry (direct)
+            emit_byte(ALU_SUB | (reg_dst << 2));
+            emit_byte(src_reg);
+        } else {
+            // SUB Rx, #imm
+            uint16_t imm;
+            if (!parse_number(arg2, &imm)) {
+                fprintf(stderr, "Error: Invalid immediate value '%s'\n", arg2);
+                return -1;
+            }
+            emit_byte(ALU_SUB | (reg_dst << 2) | 0x03);  // Use immediate mode
+            emit_word(imm);
+        }
+    }
+    // Memory operations
+    else if (strcmp(opcode, "LDI") == 0) {
+        if (!arg1 || !arg2) {
+            fprintf(stderr, "Error: LDI requires two arguments\n");
+            return -1;
+        }
+        
+        int reg = parse_register(arg1);
+        if (reg < 0) {
+            fprintf(stderr, "Error: Invalid register '%s'\n", arg1);
+            return -1;
+        }
+        
+        uint16_t imm;
+        if (parse_number(arg2, &imm)) {
+            // LDI Rx, #imm
+            emit_byte(MEM_LDI | reg);
+            emit_word(imm);
+        } else {
+            // Might be a label
+            int label_idx = find_label(arg2);
+            if (label_idx >= 0) {
+                emit_byte(MEM_LDI | reg);
+                emit_word(labels[label_idx].address);
+            } else {
+                fprintf(stderr, "Error: Invalid immediate value or label '%s'\n", arg2);
+                return -1;
+            }
+        }
+    }
+    else if (strcmp(opcode, "LD") == 0) {
+        if (!arg1 || !arg2) {
+            fprintf(stderr, "Error: LD requires two arguments\n");
+            return -1;
+        }
+        
+        int reg_dst = parse_register(arg1);
+        if (reg_dst < 0) {
+            fprintf(stderr, "Error: Invalid destination register '%s'\n", arg1);
+            return -1;
+        }
+        
+        // Check if arg2 is a memory reference [Rx]
+        if (arg2[0] == '[' && arg2[strlen(arg2)-1] == ']') {
+            // Extract register inside brackets
+            char reg_name[8];
+            strncpy(reg_name, arg2+1, strlen(arg2)-2);
+            reg_name[strlen(arg2)-2] = '\0';
+            
+            int addr_reg = parse_register(reg_name);
+            if (addr_reg < 0) {
+                fprintf(stderr, "Error: Invalid address register '%s'\n", reg_name);
+                return -1;
+            }
+            
+            // LD Rx, [Ry]
+            emit_byte(MEM_LD | reg_dst);
+            emit_byte(addr_reg);
+        } else {
+            fprintf(stderr, "Error: Invalid addressing mode for LD '%s'\n", arg2);
+            return -1;
+        }
+    }
+    else if (strcmp(opcode, "ST") == 0) {
+        if (!arg1 || !arg2) {
+            fprintf(stderr, "Error: ST requires two arguments\n");
+            return -1;
+        }
+        
+        // Check if arg1 is a memory reference [Rx]
+        if (arg1[0] == '[' && arg1[strlen(arg1)-1] == ']') {
+            // Extract register inside brackets
+            char reg_name[8];
+            strncpy(reg_name, arg1+1, strlen(arg1)-2);
+            reg_name[strlen(arg1)-2] = '\0';
+            
+            int addr_reg = parse_register(reg_name);
+            if (addr_reg < 0) {
+                fprintf(stderr, "Error: Invalid address register '%s'\n", reg_name);
+                return -1;
+            }
+            
+            int src_reg = parse_register(arg2);
+            if (src_reg < 0) {
+                fprintf(stderr, "Error: Invalid source register '%s'\n", arg2);
+                return -1;
+            }
+            
+            // ST [Rx], Ry
+            emit_byte(MEM_ST | addr_reg);
+            emit_byte(src_reg);
+        } else {
+            fprintf(stderr, "Error: Invalid addressing mode for ST '%s'\n", arg1);
+            return -1;
+        }
+    }
+    else if (strcmp(opcode, "PUSH") == 0) {
+        if (!arg1) {
+            fprintf(stderr, "Error: PUSH requires a register argument\n");
+            return -1;
+        }
+        
+        int reg = parse_register(arg1);
+        if (reg < 0) {
+            fprintf(stderr, "Error: Invalid register '%s'\n", arg1);
+            return -1;
+        }
+        
+        // PUSH Rx
+        emit_byte(MEM_PUSH | reg);
+    }
+    else if (strcmp(opcode, "POP") == 0) {
+        if (!arg1) {
+            fprintf(stderr, "Error: POP requires a register argument\n");
+            return -1;
+        }
+        
+        int reg = parse_register(arg1);
+        if (reg < 0) {
+            fprintf(stderr, "Error: Invalid register '%s'\n", arg1);
+            return -1;
+        }
+        
+        // POP Rx
+        emit_byte(MEM_POP | reg);
+    }
+    // Flow control operations
+    else if (strcmp(opcode, "JMP") == 0) {
+        if (!arg1) {
+            fprintf(stderr, "Error: JMP requires an address argument\n");
+            return -1;
+        }
+        
+        uint16_t addr;
+        if (parse_number(arg1, &addr)) {
+            // JMP addr
+            emit_byte(FLOW_JMP);
+            emit_word(addr);
+        } else {
+            // Might be a label
+            int label_idx = find_label(arg1);
+            if (label_idx >= 0) {
+                emit_byte(FLOW_JMP);
+                emit_word(labels[label_idx].address);
+            } else {
+                fprintf(stderr, "Error: Invalid address or label '%s'\n", arg1);
+                return -1;
+            }
+        }
+    }
+    else if (strcmp(opcode, "JZ") == 0) {
+        if (!arg1) {
+            fprintf(stderr, "Error: JZ requires an address argument\n");
+            return -1;
+        }
+        
+        uint16_t addr;
+        if (parse_number(arg1, &addr)) {
+            // JZ addr
+            emit_byte(FLOW_JZ);
+            emit_word(addr);
+        } else {
+            // Might be a label
+            int label_idx = find_label(arg1);
+            if (label_idx >= 0) {
+                emit_byte(FLOW_JZ);
+                emit_word(labels[label_idx].address);
+            } else {
+                fprintf(stderr, "Error: Invalid address or label '%s'\n", arg1);
+                return -1;
+            }
+        }
+    }
+    else if (strcmp(opcode, "JNZ") == 0) {
+        if (!arg1) {
+            fprintf(stderr, "Error: JNZ requires an address argument\n");
+            return -1;
+        }
+        
+        uint16_t addr;
+        if (parse_number(arg1, &addr)) {
+            // JNZ addr
+            emit_byte(FLOW_JNZ);
+            emit_word(addr);
+        } else {
+            // Might be a label
+            int label_idx = find_label(arg1);
+            if (label_idx >= 0) {
+                emit_byte(FLOW_JNZ);
+                emit_word(labels[label_idx].address);
+            } else {
+                fprintf(stderr, "Error: Invalid address or label '%s'\n", arg1);
+                return -1;
+            }
+        }
+    }
+    else if (strcmp(opcode, "CALL") == 0) {
+        if (!arg1) {
+            fprintf(stderr, "Error: CALL requires an address argument\n");
+            return -1;
+        }
+        
+        uint16_t addr;
+        if (parse_number(arg1, &addr)) {
+            // CALL addr
+            emit_byte(FLOW_CALL);
+            emit_word(addr);
+        } else {
+            // Might be a label
+            int label_idx = find_label(arg1);
+            if (label_idx >= 0) {
+                emit_byte(FLOW_CALL);
+                emit_word(labels[label_idx].address);
+            } else {
+                fprintf(stderr, "Error: Invalid address or label '%s'\n", arg1);
+                return -1;
+            }
+        }
+    }
+    else if (strcmp(opcode, "RET") == 0) {
+        // RET
+        emit_byte(FLOW_RET);
+    }
+    // I/O operations
+    else if (strcmp(opcode, "IN") == 0) {
+        if (!arg1 || !arg2) {
+            fprintf(stderr, "Error: IN requires two arguments\n");
+            return -1;
+        }
+        
+        int reg = parse_register(arg1);
+        if (reg < 0) {
+            fprintf(stderr, "Error: Invalid register '%s'\n", arg1);
+            return -1;
+        }
+        
+        uint16_t port;
+        if (!parse_number(arg2, &port)) {
+            fprintf(stderr, "Error: Invalid port number '%s'\n", arg2);
+            return -1;
+        }
+        
+        // IN Rx, port
+        emit_byte(IO_IN | reg);
+        emit_byte(port & 0xFF);
+    }
+    else if (strcmp(opcode, "OUT") == 0) {
+        if (!arg1 || !arg2) {
+            fprintf(stderr, "Error: OUT requires two arguments\n");
+            return -1;
+        }
+        
+        uint16_t port;
+        if (!parse_number(arg1, &port)) {
+            fprintf(stderr, "Error: Invalid port number '%s'\n", arg1);
+            return -1;
+        }
+        
+        int reg = parse_register(arg2);
+        if (reg < 0) {
+            fprintf(stderr, "Error: Invalid register '%s'\n", arg2);
+            return -1;
+        }
+        
+        // OUT port, Rx
+        emit_byte(IO_OUT | reg);
+        emit_byte(port & 0xFF);
+    }
+    // Data definition
+    else if (strcmp(opcode, "DB") == 0) {
+        // DB (Define Byte) - emit bytes directly
+        if (!arg1) {
+            fprintf(stderr, "Error: DB requires at least one argument\n");
+            return -1;
+        }
+        
+        // Process all arguments
+        char* arg = arg1;
+        while (arg) {
+            uint16_t value;
+            if (parse_number(arg, &value)) {
+                emit_byte(value & 0xFF);
+            } else if (arg[0] == '\'' && arg[strlen(arg)-1] == '\'') {
+                // Character literal
+                emit_byte(arg[1]);
+            } else {
+                fprintf(stderr, "Error: Invalid byte value '%s'\n", arg);
+                return -1;
+            }
+            
+            arg = strtok(NULL, " \t,");
+        }
+    }
+    else if (strcmp(opcode, "DW") == 0) {
+        // DW (Define Word) - emit 16-bit words
+        if (!arg1) {
+            fprintf(stderr, "Error: DW requires at least one argument\n");
+            return -1;
+        }
+        
+        // Process all arguments
+        char* arg = arg1;
+        while (arg) {
+            uint16_t value;
+            if (parse_number(arg, &value)) {
+                emit_word(value);
+            } else {
+                int label_idx = find_label(arg);
+                if (label_idx >= 0) {
+                    emit_word(labels[label_idx].address);
+                } else {
+                    fprintf(stderr, "Error: Invalid word value or label '%s'\n", arg);
+                    return -1;
+                }
+            }
+            
+            arg = strtok(NULL, " \t,");
+        }
+    }
+    else if (strcmp(opcode, "ORG") == 0) {
+        // ORG (Origin) - set the current output position
+        if (!arg1) {
+            fprintf(stderr, "Error: ORG requires an address argument\n");
+            return -1;
+        }
+        
+        uint16_t addr;
+        if (!parse_number(arg1, &addr)) {
+            fprintf(stderr, "Error: Invalid address '%s'\n", arg1);
+            return -1;
+        }
+        
+        if (addr < output_pos) {
+            fprintf(stderr, "Warning: ORG directive moves backward, possible overlap\n");
+        }
+        
+        output_pos = addr;
+    }
+    else {
+        fprintf(stderr, "Error: Unknown instruction '%s'\n", opcode);
+        return -1;
+    }
+    
+    return 0;
+}
+
+// First pass - collect all labels
+int first_pass(FILE* input) {
+    char line[MAX_LINE_LENGTH];
+    uint16_t address = 0;
+    
+    while (fgets(line, sizeof(line), input)) {
+        // Remove comments
+        char* comment = strchr(line, ';');
+        if (comment) *comment = '\0';
+        
+        // Trim whitespace
+        char* trimmed = trim(line);
+        
+        // Skip empty lines
+        if (trimmed[0] == '\0') {
+            continue;
+        }
+        
+        // Check for labels
+        char* colon = strchr(trimmed, ':');
+        if (colon) {
+            *colon = '\0';
+            add_label(trim(trimmed), address);
+            
+            // Move past the label
+            trimmed = trim(colon + 1);
+        }
+        
+        // Handle special directives
+        if (strncmp(trimmed, "ORG", 3) == 0 || strncmp(trimmed, "org", 3) == 0) {
+            char* directive = strtok(trimmed, " \t");
+            char* addr_str = strtok(NULL, " \t");
+            
+            uint16_t new_addr;
+            if (addr_str && parse_number(addr_str, &new_addr)) {
+                address = new_addr;
+            }
+            continue;
+        }
+        
+        // Estimate instruction size (for address calculation)
+        // This is simplified and may not be accurate for all instructions
+        if (trimmed[0] != '\0') {
+            char* token = strtok(trimmed, " \t,");
+            if (token) {
+                // Convert to uppercase
+                for (char *p = token; *p; ++p) *p = toupper(*p);
+                
+                // Estimate size for common instructions
+                if (strcmp(token, "JMP") == 0 || strcmp(token, "JZ") == 0 || 
+                    strcmp(token, "JNZ") == 0 || strcmp(token, "CALL") == 0) {
+                    address += 3;  // Opcode + 16-bit address
+                }
+                else if (strcmp(token, "LDI") == 0) {
+                    address += 3;  // Opcode + 16-bit immediate
+                }
+                else if (strcmp(token, "IN") == 0 || strcmp(token, "OUT") == 0) {
+                    address += 2;  // Opcode + port
+                }
+                else if (strcmp(token, "RET") == 0) {
+                    address += 1;  // Single byte instruction
+                }
+                else if (strcmp(token, "DB") == 0) {
+                    // Count data bytes
+                    int count = 0;
+                    while (strtok(NULL, " \t,")) count++;
+                    address += count;
+                }
+                else if (strcmp(token, "DW") == 0) {
+                    // Count data words
+                    int count = 0;
+                    while (strtok(NULL, " \t,")) count++;
+                    address += count * 2;
+                }
+                else {
+                    // Default to 2 bytes for other instructions
+                    address += 2;
+                }
+            }
+        }
+    }
+    
+    return 0;
+}
+
+// Assemble the file
+int assemble_file(const char* input_file, const char* output_file) {
+    FILE* input = fopen(input_file, "r");
+    if (!input) {
+        fprintf(stderr, "Error: Could not open input file '%s'\n", input_file);
+        return -1;
+    }
+    
+    // First pass - collect labels
+    first_pass(input);
+    
+    // Print all labels for debugging
+    printf("Labels:\n");
+    for (int i = 0; i < label_count; i++) {
+        printf("  %s: 0x%04X\n", labels[i].name, labels[i].address);
+    }
+    
+    // Reset file and output position
+    rewind(input);
+    output_pos = 0;
+    
+    // Second pass - generate code
+    char line[MAX_LINE_LENGTH];
+    while (fgets(line, sizeof(line), input)) {
+        // Remove comments
+        char* comment = strchr(line, ';');
+        if (comment) *comment = '\0';
+        
+        // Trim whitespace
+        char* trimmed = trim(line);
+        
+        // Skip empty lines
+        if (trimmed[0] == '\0') {
+            continue;
+        }
+        
+        // Remove labels
+        char* colon = strchr(trimmed, ':');
+        if (colon) {
+            trimmed = trim(colon + 1);
+        }
+        
+        // Process instruction
+        if (trimmed[0] != '\0') {
+            if (assemble_instruction(trimmed) < 0) {
+                fprintf(stderr, "Error assembling: %s\n", line);
+                fclose(input);
+                return -1;
+            }
+        }
+    }
+    
+    fclose(input);
+    
+    // Write output
+    FILE* output = fopen(output_file, "wb");
+    if (!output) {
+        fprintf(stderr, "Error: Could not open output file '%s'\n", output_file);
+        return -1;
+    }
+    
+    fwrite(output_buffer, 1, output_pos, output);
+    fclose(output);
+    
+    printf("Assembled %d bytes to '%s'\n", output_pos, output_file);
+    
+    return 0;
+}
+
+int main(int argc, char* argv[]) {
+    if (argc < 3) {
+        fprintf(stderr, "Usage: %s input.asm output.bin\n", argv[0]);
+        return 1;
+    }
+    
+    return assemble_file(argv[1], argv[2]);
+}
+```
+
+Now let's create a sample assembly program to test our assembler:
+
+```asm
+; filepath: /home/buzbee/workspace/M1Dev/Magic1-emu/examples/hello.asm
+; Hello world program for Magic-1
+
+; Define constants
+UART_DATA   EQU 0x00    ; UART data register
+UART_STATUS EQU 0x01    ; UART status register
+POST_CODE   EQU 0xC0    ; POST code register
+
+; Define starting point
+    ORG 0x0000
+
+; Start of program
+start:
+    ; Initialize stack pointer
+    LDI R7, 0xFFFF     ; R7 = SP = 0xFFFF
+    
+    ; Send startup code to POST display
+    LDI R0, 0x42       ; Arbitrary startup code
+    OUT POST_CODE, R0
+    
+    ; Call hello world subroutine
+    CALL print_hello
+    
+    ; Halt CPU
+halt:
+    JMP halt           ; Infinite loop
+
+; Subroutine to print "Hello, World!"
+print_hello:
+    ; Save registers
+    PUSH R1
+    PUSH R2
+    
+    ; Load string pointer
+    LDI R1, hello_str
+    
+    ; Loop through string
+.loop:
+    ; Load character from string
+    LD R0, [R1]
+    
+    ; Check for null terminator
+    LDI R2, 0
+    SUB R2, R0         ; R2 = 0 - R0
+    JZ .done           ; If R0 == 0, we're done
+    
+    ; Wait for UART ready
+.wait_uart:
+    IN R2, UART_STATUS
+    LDI R3, 0x02       ; TX ready bit
+    AND R2, R3
+    JZ .wait_uart      ; Loop until UART ready
+    
+    ; Send character
+    OUT UART_DATA, R0
+    
+    ; Increment pointer
+    LDI R2, 1
+    ADD R1, R2         ; R1 ; filepath: /home/buzbee/workspace/M1Dev/Magic1-emu/examples/hello.asm
+; Hello world program for Magic-1
+
+; Define constants
+UART_DATA   EQU 0x00    ; UART data register
+UART_STATUS EQU 0x01    ; UART status register
+POST_CODE   EQU 0xC0    ; POST code register
+
+; Define starting point
+    ORG 0x0000
+
+; Start of program
+start:
+    ; Initialize stack pointer
+    LDI R7, 0xFFFF     ; R7 = SP = 0xFFFF
+    
+    ; Send startup code to POST display
+    LDI R0, 0x42       ; Arbitrary startup code
+    OUT POST_CODE, R0
+    
+    ; Call hello world subroutine
+    CALL print_hello
+    
+    ; Halt CPU
+halt:
+    JMP halt           ; Infinite loop
+
+; Subroutine to print "Hello, World!"
+print_hello:
+    ; Save registers
+    PUSH R1
+    PUSH R2
+    
+    ; Load string pointer
+    LDI R1, hello_str
+    
+    ; Loop through string
+.loop:
+    ; Load character from string
+    LD R0, [R1]
+    
+    ; Check for null terminator
+    LDI R2, 0
+    SUB R2, R0         ; R2 = 0 - R0
+    JZ .done           ; If R0 == 0, we're done
+    
+    ; Wait for UART ready
+.wait_uart:
+    IN R2, UART_STATUS
+    LDI R3, 0x02       ; TX ready bit
+    AND R2, R3
+    JZ .wait_uart      ; Loop until UART ready
+    
+    ; Send character
+    OUT UART_DATA, R0
+    
+    ; Increment pointer
+    LDI R2, 1
+    ADD R1, R2         ; R1 
+
