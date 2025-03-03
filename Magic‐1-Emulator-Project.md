@@ -2047,3 +2047,522 @@ For the next steps, we would need to implement:
 4. Debugging features
 
 Let me know when you're ready to proceed with these steps by saying "next step".
+
+# Step 8: Implementing Interrupts and Exception Handling
+
+Now let's implement interrupt handling and exception mechanisms for the Magic-1 CPU. This will be crucial for supporting operating systems and handling errors properly.
+
+```c
+// Add these definitions and functions to the existing cpu.c file
+
+// Interrupt vector addresses
+#define INT_VECTOR_RESET     0x0000  // Reset vector
+#define INT_VECTOR_NMI       0x0004  // Non-maskable interrupt
+#define INT_VECTOR_IRQ       0x0008  // Normal interrupt
+#define INT_VECTOR_TRAP      0x000C  // Software trap/syscall
+#define INT_VECTOR_PAGEFAULT 0x0010  // Page fault exception
+#define INT_VECTOR_ILLOP     0x0014  // Illegal opcode exception
+
+// Interrupt types
+typedef enum {
+    INT_TYPE_RESET,      // System reset
+    INT_TYPE_NMI,        // Non-maskable interrupt
+    INT_TYPE_IRQ,        // Regular interrupt
+    INT_TYPE_TRAP,       // Software trap
+    INT_TYPE_PAGEFAULT,  // Page fault
+    INT_TYPE_ILLOP       // Illegal opcode
+} interrupt_type_t;
+
+// Pending interrupt flags
+static bool nmi_pending = false;
+static bool irq_pending = false;
+static bool trap_pending = false;
+static word_t fault_address = 0;  // Address that caused page fault
+
+// Trigger an interrupt or exception
+void cpu_interrupt(interrupt_type_t type, word_t fault_addr) {
+    // Save fault address if applicable
+    if (type == INT_TYPE_PAGEFAULT) {
+        fault_address = fault_addr;
+    }
+    
+    // Set appropriate pending flag
+    switch (type) {
+        case INT_TYPE_NMI:
+            nmi_pending = true;
+            break;
+            
+        case INT_TYPE_IRQ:
+            irq_pending = true;
+            break;
+            
+        case INT_TYPE_TRAP:
+            trap_pending = true;
+            break;
+            
+        case INT_TYPE_PAGEFAULT:
+        case INT_TYPE_ILLOP:
+            // These are handled immediately
+            break;
+            
+        case INT_TYPE_RESET:
+            cpu_reset();  // Reset handles everything directly
+            return;
+    }
+    
+    // For immediate exceptions, process them now
+    if (type == INT_TYPE_PAGEFAULT || type == INT_TYPE_ILLOP) {
+        process_interrupt(type);
+    }
+    
+    // Other interrupt types will be checked at the start of each instruction
+}
+
+// Check and process pending interrupts
+// Returns true if an interrupt was processed
+static bool check_interrupts(void) {
+    // NMI has highest priority and can't be masked
+    if (nmi_pending) {
+        nmi_pending = false;
+        process_interrupt(INT_TYPE_NMI);
+        return true;
+    }
+    
+    // Check regular interrupts, which can be masked
+    if (irq_pending && cpu_get_flag(MSW_INT_ENABLE)) {
+        irq_pending = false;
+        process_interrupt(INT_TYPE_IRQ);
+        return true;
+    }
+    
+    // Check for software traps
+    if (trap_pending && cpu_get_flag(MSW_TRAP_ENABLE)) {
+        trap_pending = false;
+        process_interrupt(INT_TYPE_TRAP);
+        return true;
+    }
+    
+    return false;  // No interrupt processed
+}
+
+// Process an interrupt
+static void process_interrupt(interrupt_type_t type) {
+    // Get current program status
+    word_t status = cpu_get_msw();
+    word_t current_pc = pc;
+    
+    // Enter supervisor mode and disable interrupts
+    cpu_set_flag(MSW_SUPERVISOR, 1);
+    cpu_set_flag(MSW_INT_ENABLE, 0);
+    
+    // Save context on the stack
+    push(status);     // Save MSW
+    push(current_pc); // Save PC
+    
+    // Jump to the appropriate interrupt vector
+    switch (type) {
+        case INT_TYPE_NMI:
+            pc = memory_read_word(INT_VECTOR_NMI);
+            break;
+            
+        case INT_TYPE_IRQ:
+            pc = memory_read_word(INT_VECTOR_IRQ);
+            break;
+            
+        case INT_TYPE_TRAP:
+            pc = memory_read_word(INT_VECTOR_TRAP);
+            break;
+            
+        case INT_TYPE_PAGEFAULT:
+            // For page faults, save the fault address somewhere accessible
+            cpu_write_register(R0, fault_address);
+            pc = memory_read_word(INT_VECTOR_PAGEFAULT);
+            break;
+            
+        case INT_TYPE_ILLOP:
+            pc = memory_read_word(INT_VECTOR_ILLOP);
+            break;
+            
+        default:
+            // Shouldn't get here
+            printf("Error: Unknown interrupt type %d\n", type);
+            pc = memory_read_word(INT_VECTOR_RESET);
+            break;
+    }
+    
+    printf("Interrupt: type=%d, jumped to 0x%04X\n", type, pc);
+}
+
+// Add an RTI (Return from Interrupt) instruction
+static void execute_rti(void) {
+    // Restore PC and MSW from stack
+    pc = pop();          // Restore PC
+    word_t status = pop(); // Restore MSW
+    cpu_set_msw(status);   // This also updates paging and other status flags
+}
+
+// Modify the cpu_execute_instruction function to check for interrupts at the beginning
+// and add the RTI instruction
+
+int cpu_execute_instruction(void) {
+    // Check for pending interrupts first
+    if (check_interrupts()) {
+        return 5;  // Interrupt processing takes cycles
+    }
+    
+    // Save the PC at the start of instruction for error handling
+    word_t start_pc = pc;
+    
+    // Fetch the instruction opcode
+    byte_t opcode = fetch_byte();
+    
+    // ... existing instruction decode logic ...
+    
+    // Add RTI instruction (0xE0 for example)
+    if (opcode == 0xE0) {
+        execute_rti();
+        return 4;  // RTI typically takes several cycles
+    }
+    
+    // ... rest of the instruction execution logic ...
+}
+```
+
+Next, let's add memory-mapped I/O capabilities for more realistic peripheral handling:
+
+```c
+// Add these definitions and functions to the existing memory.c file
+
+// Memory-mapped I/O regions
+#define MMIO_START 0xF000  // Start of memory-mapped I/O region
+#define MMIO_END   0xFFFF  // End of memory-mapped I/O region
+
+// Check if an address is in the memory-mapped I/O range
+static bool is_mmio(word_t address) {
+    return address >= MMIO_START && address <= MMIO_END;
+}
+
+// Update memory_read_byte and memory_write_byte to handle MMIO
+
+byte_t memory_read_byte(word_t address) {
+    // Translate virtual address to physical
+    word_t physical_addr = translate_address(address, false);
+    
+    // Check if this is memory-mapped I/O
+    if (is_mmio(physical_addr)) {
+        return io_read_byte(physical_addr);
+    }
+    
+    // Regular memory access
+    if (physical_addr < MEMORY_SIZE) {
+        return physical_memory[physical_addr];
+    }
+    
+    printf("Warning: Read from invalid address 0x%04X\n", address);
+    // Trigger a page fault exception
+    cpu_interrupt(INT_TYPE_PAGEFAULT, address);
+    return 0xFF;  // Return 0xFF for invalid reads
+}
+
+void memory_write_byte(word_t address, byte_t value) {
+    // Translate virtual address to physical
+    word_t physical_addr = translate_address(address, false);
+    
+    // Check if this is memory-mapped I/O
+    if (is_mmio(physical_addr)) {
+        io_write_byte(physical_addr, value);
+        return;
+    }
+    
+    // Check if this is ROM area and prevent writes if so
+    if (physical_addr < ROM_SIZE) {
+        printf("Warning: Attempt to write to ROM at 0x%04X\n", address);
+        return;
+    }
+    
+    // Regular RAM write
+    if (physical_addr < MEMORY_SIZE) {
+        physical_memory[physical_addr] = value;
+        return;
+    }
+    
+    printf("Warning: Write to invalid address 0x%04X\n", address);
+    // Trigger a page fault exception
+    cpu_interrupt(INT_TYPE_PAGEFAULT, address);
+}
+```
+
+Now, let's update the CPU header file to include the new interrupt functions:
+
+```c
+// Add these declarations to the existing cpu.h file
+
+// Interrupt types
+typedef enum {
+    INT_TYPE_RESET,      // System reset
+    INT_TYPE_NMI,        // Non-maskable interrupt
+    INT_TYPE_IRQ,        // Regular interrupt
+    INT_TYPE_TRAP,       // Software trap
+    INT_TYPE_PAGEFAULT,  // Page fault
+    INT_TYPE_ILLOP       // Illegal opcode
+} interrupt_type_t;
+
+// Interrupt handling functions
+void cpu_interrupt(interrupt_type_t type, word_t fault_addr);
+void cpu_set_irq(bool state);  // Set IRQ line state (high/low)
+bool cpu_get_irq(void);        // Get IRQ line state
+```
+
+Finally, let's create a monitor module for debugging and interactive control:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <readline/readline.h>
+#include <readline/history.h>
+#include "../include/emulator.h"
+#include "../include/monitor.h"
+
+// Monitor state
+static bool monitor_active = false;
+static char last_command[256] = "";
+
+// Forward declarations
+static void execute_monitor_command(const char *cmd);
+static void print_monitor_help(void);
+
+// Initialize the monitor
+void monitor_init(void) {
+    // Nothing to initialize yet
+    printf("Monitor initialized\n");
+}
+
+// Enter the monitor
+void monitor_enter(void) {
+    if (monitor_active) {
+        return;  // Already in monitor mode
+    }
+    
+    monitor_active = true;
+    printf("\nEntering monitor mode. Type 'help' for commands.\n");
+    
+    char *line;
+    while (monitor_active && (line = readline("Monitor> ")) != NULL) {
+        if (*line) {
+            add_history(line);
+            strcpy(last_command, line);  // Save for repeats
+            execute_monitor_command(line);
+        } else if (last_command[0]) {
+            // Empty line repeats last command
+            execute_monitor_command(last_command);
+        }
+        
+        free(line);
+    }
+    
+    if (monitor_active) {
+        // If we got here with monitor still active, it means EOF was received
+        monitor_active = false;
+        printf("Exiting monitor mode\n");
+    }
+}
+
+// Exit the monitor
+void monitor_exit(void) {
+    if (monitor_active) {
+        monitor_active = false;
+        printf("Exiting monitor mode\n");
+    }
+}
+
+// Execute a monitor command
+static void execute_monitor_command(const char *cmd) {
+    char command[32];
+    char args[224];  // Total 256 bytes
+    
+    args[0] = '\0';
+    if (sscanf(cmd, "%31s %223[^\n]", command, args) < 1) {
+        return;  // Empty command
+    }
+    
+    if (strcmp(command, "help") == 0 || strcmp(command, "?") == 0) {
+        print_monitor_help();
+    }
+    else if (strcmp(command, "exit") == 0 || strcmp(command, "x") == 0) {
+        monitor_exit();
+    }
+    else if (strcmp(command, "quit") == 0 || strcmp(command, "q") == 0) {
+        // Exit both monitor and emulator
+        monitor_exit();
+        emulator_shutdown();
+        exit(0);
+    }
+    else if (strcmp(command, "continue") == 0 || strcmp(command, "c") == 0) {
+        monitor_exit();
+        emulator_run();  // Resume execution
+    }
+    else if (strcmp(command, "step") == 0 || strcmp(command, "s") == 0) {
+        emulator_step();
+        emulator_dump_registers();
+    }
+    else if (strcmp(command, "registers") == 0 || strcmp(command, "r") == 0) {
+        emulator_dump_registers();
+    }
+    else if (strcmp(command, "memory") == 0 || strcmp(command, "m") == 0) {
+        word_t addr = 0;
+        word_t len = 64;  // Default length
+        
+        if (sscanf(args, "%hx %hu", &addr, &len) >= 1) {
+            emulator_dump_memory(addr, len);
+        } else {
+            printf("Usage: memory <address> [length]\n");
+        }
+    }
+    else if (strcmp(command, "disasm") == 0 || strcmp(command, "d") == 0) {
+        word_t addr = 0;
+        word_t len = 16;  // Default length
+        
+        if (sscanf(args, "%hx %hu", &addr, &len) >= 1) {
+            emulator_disasm_memory(addr, len);
+        } else {
+            printf("Usage: disasm <address> [length]\n");
+        }
+    }
+    else if (strcmp(command, "break") == 0 || strcmp(command, "b") == 0) {
+        word_t addr = 0;
+        
+        if (sscanf(args, "%hx", &addr) == 1) {
+            emulator_set_breakpoint(addr);
+        } else {
+            printf("Usage: break <address>\n");
+        }
+    }
+    else if (strcmp(command, "delete") == 0 || strcmp(command, "del") == 0) {
+        if (args[0]) {
+            word_t addr = 0;
+            if (sscanf(args, "%hx", &addr) == 1) {
+                emulator_clear_breakpoint(addr);
+            } else {
+                printf("Usage: delete <address>\n");
+            }
+        } else {
+            // With no arguments, clear all breakpoints
+            emulator_clear_all_breakpoints();
+        }
+    }
+    else if (strcmp(command, "list") == 0 || strcmp(command, "l") == 0) {
+        emulator_list_breakpoints();
+    }
+    else if (strcmp(command, "write") == 0 || strcmp(command, "w") == 0) {
+        word_t addr = 0;
+        word_t value = 0;
+        
+        if (sscanf(args, "%hx %hx", &addr, &value) == 2) {
+            memory_write_byte(addr, (byte_t)value);
+            printf("Wrote 0x%02X to address 0x%04X\n", (byte_t)value, addr);
+        } else {
+            printf("Usage: write <address> <value>\n");
+        }
+    }
+    else if (strcmp(command, "reset") == 0) {
+        emulator_reset();
+        printf("CPU reset\n");
+    }
+    else if (strcmp(command, "load") == 0) {
+        char filename[200];
+        word_t addr = 0;
+        
+        if (sscanf(args, "%199s %hx", filename, &addr) >= 1) {
+            // If no address specified, load as ROM at 0
+            int bytes = (addr == 0) ? 
+                emulator_load_rom(filename) : 
+                emulator_load_binary(filename, addr);
+                
+            if (bytes < 0) {
+                printf("Failed to load file %s\n", filename);
+            } else {
+                printf("Loaded %d bytes from %s to 0x%04X\n", bytes, filename, addr);
+            }
+        } else {
+            printf("Usage: load <filename> [address]\n");
+        }
+    }
+    else if (strcmp(command, "irq") == 0) {
+        if (strcmp(args, "1") == 0 || strcmp(args, "on") == 0) {
+            cpu_set_irq(true);
+            printf("IRQ line set high\n");
+        } else if (strcmp(args, "0") == 0 || strcmp(args, "off") == 0) {
+            cpu_set_irq(false);
+            printf("IRQ line set low\n");
+        } else {
+            printf("IRQ line state: %s\n", cpu_get_irq() ? "high" : "low");
+        }
+    }
+    else {
+        printf("Unknown command: %s\nType 'help' for a list of commands.\n", command);
+    }
+}
+
+// Print help for monitor commands
+static void print_monitor_help(void) {
+    printf("Monitor commands:\n");
+    printf("  help, ?               Show this help\n");
+    printf("  exit, x               Exit monitor (return to emulation)\n");
+    printf("  quit, q               Quit emulator\n");
+    printf("  continue, c           Continue execution\n");
+    printf("  step, s               Step one instruction\n");
+    printf("  registers, r          Show CPU registers\n");
+    printf("  memory, m <addr> [len]   Dump memory contents\n");
+    printf("  disasm, d <addr> [len]   Disassemble memory\n");
+    printf("  break, b <addr>       Set breakpoint at address\n");
+    printf("  delete, del [addr]    Delete breakpoint(s)\n");
+    printf("  list, l               List breakpoints\n");
+    printf("  write, w <addr> <val> Write byte to memory\n");
+    printf("  reset                 Reset the CPU\n");
+    printf("  load <file> [addr]    Load binary file\n");
+    printf("  irq [on|off]          Set or query IRQ line state\n");
+}
+```
+
+And let's create the corresponding monitor header file:
+
+```c
+#ifndef MAGIC1_MONITOR_H
+#define MAGIC1_MONITOR_H
+
+// Monitor functions
+void monitor_init(void);
+void monitor_enter(void);
+void monitor_exit(void);
+
+#endif // MAGIC1_MONITOR_H
+```
+
+Finally, update the main emulator to use the monitor:
+
+```c
+// Add this function to the existing emulator.c file
+
+void emulator_enter_monitor(void) {
+    // First stop the emulator if it's running
+    bool was_running = emulator_is_running();
+    if (was_running) {
+        emulator_stop();
+    }
+    
+    // Enter the monitor
+    monitor_enter();
+    
+    // If the emulator was running before, resume execution
+    if (was_running && emulator_is_running()) {
+        emulator_run();
+    }
+}
+
+// Add to emulator.h header:
+void emulator_enter_monitor(void);
+```
+
+In the next step, we'll implement specific Magic-1 instructions and architectural features, plus improve the test ROM to exercise more of the CPU's capabilities.
