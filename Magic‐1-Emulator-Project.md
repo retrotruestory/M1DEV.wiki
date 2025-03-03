@@ -438,3 +438,302 @@ This implementation provides the fundamental CPU components:
 6. CPU state dump for debugging
 
 In the next step, we'll implement the emulator controller and I/O subsystem, which will allow us to run the CPU, manage memory, and handle input/output operations. Let me know when you're ready by saying "next step".
+
+# Step 4: I/O Subsystem Implementation
+
+Let's implement the I/O subsystem in `io.c`:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdbool.h>
+#include <pthread.h>
+#include <unistd.h>
+#include "../include/io.h"
+
+// I/O device memory
+static byte_t io_memory[256];  // 256 bytes of I/O space (0xFF00-0xFFFF)
+
+// UART state
+typedef struct {
+    byte_t data;          // Data register
+    byte_t status;        // Status register
+    byte_t control;       // Control register
+    bool has_data;        // Flag to indicate data is available
+    void (*callback)(char); // Character received callback
+    pthread_t thread;     // Thread for UART input simulation
+    bool thread_active;   // Flag to control thread
+} uart_t;
+
+static uart_t uart[2];  // Two UARTs: 0 and 1
+
+// Front panel switches state
+static byte_t switches_value = 0;
+
+// POST code value
+static byte_t post_code_value = 0;
+
+// UART status register bits
+#define UART_STATUS_RX_READY  0x01  // Data available to read
+#define UART_STATUS_TX_READY  0x02  // Transmitter ready to send
+
+// UART control register bits
+#define UART_CONTROL_RX_INT  0x01  // Enable receive interrupts
+#define UART_CONTROL_TX_INT  0x02  // Enable transmit interrupts
+
+// Thread function for simulating UART input
+static void* uart_input_thread(void* arg) {
+    int uart_num = *((int*)arg);
+    free(arg);  // Free the argument memory
+    
+    while (uart[uart_num].thread_active) {
+        // Check if there's a character available from stdin (non-blocking)
+        fd_set readfds;
+        struct timeval tv;
+        
+        FD_ZERO(&readfds);
+        FD_SET(STDIN_FILENO, &readfds);
+        tv.tv_sec = 0;
+        tv.tv_usec = 100000;  // 100ms timeout
+        
+        if (select(STDIN_FILENO+1, &readfds, NULL, NULL, &tv) > 0) {
+            char c;
+            if (read(STDIN_FILENO, &c, 1) > 0) {
+                // Store the character in the UART data register
+                uart[uart_num].data = c;
+                uart[uart_num].has_data = true;
+                uart[uart_num].status |= UART_STATUS_RX_READY;
+                
+                // Call the callback if registered
+                if (uart[uart_num].callback) {
+                    uart[uart_num].callback(c);
+                }
+            }
+        }
+        
+        // Small delay to prevent tight loop
+        usleep(10000);  // 10ms
+    }
+    
+    return NULL;
+}
+
+// Initialize the I/O subsystem
+void io_init(void) {
+    // Clear all I/O memory
+    memset(io_memory, 0, sizeof(io_memory));
+    
+    // Initialize UARTs
+    for (int i = 0; i < 2; i++) {
+        uart[i].data = 0;
+        uart[i].status = UART_STATUS_TX_READY;  // TX always ready initially
+        uart[i].control = 0;
+        uart[i].has_data = false;
+        uart[i].callback = NULL;
+        uart[i].thread_active = false;
+    }
+    
+    // Start UART0 input thread (console)
+    uart[0].thread_active = true;
+    int* uart_num = malloc(sizeof(int));
+    *uart_num = 0;
+    pthread_create(&uart[0].thread, NULL, uart_input_thread, uart_num);
+    
+    // Initialize switches and POST code
+    switches_value = 0;
+    post_code_value = 0;
+    
+    printf("I/O subsystem initialized\n");
+}
+
+// Clean up resources
+void io_shutdown(void) {
+    // Stop UART threads
+    for (int i = 0; i < 2; i++) {
+        if (uart[i].thread_active) {
+            uart[i].thread_active = false;
+            pthread_join(uart[i].thread, NULL);
+        }
+    }
+    
+    printf("I/O subsystem shut down\n");
+}
+
+// Read a byte from an I/O address
+byte_t io_read_byte(word_t address) {
+    // Convert global address to I/O space offset (0xFF00-0xFFFF -> 0x00-0xFF)
+    byte_t io_addr = (byte_t)address;
+    
+    // Handle specific device reads
+    if (address >= UART0_BASE && address < UART0_BASE + 4) {
+        // UART0 registers
+        switch (address - UART0_BASE) {
+            case 0: // Data register
+                uart[0].has_data = false;
+                uart[0].status &= ~UART_STATUS_RX_READY;
+                return uart[0].data;
+            case 1: // Status register
+                return uart[0].status;
+            case 2: // Control register
+                return uart[0].control;
+        }
+    }
+    else if (address >= UART1_BASE && address < UART1_BASE + 4) {
+        // UART1 registers
+        switch (address - UART1_BASE) {
+            case 0: // Data register
+                uart[1].has_data = false;
+                uart[1].status &= ~UART_STATUS_RX_READY;
+                return uart[1].data;
+            case 1: // Status register
+                return uart[1].status;
+            case 2: // Control register
+                return uart[1].control;
+        }
+    }
+    else if (address == POST_CODE) {
+        return post_code_value;
+    }
+    else if (address == SWITCHES_BASE) {
+        return switches_value;
+    }
+    
+    // Default behavior for other addresses
+    return io_memory[io_addr];
+}
+
+// Write a byte to an I/O address
+void io_write_byte(word_t address, byte_t value) {
+    // Convert global address to I/O space offset
+    byte_t io_addr = (byte_t)address;
+    
+    // Handle specific device writes
+    if (address >= UART0_BASE && address < UART0_BASE + 4) {
+        // UART0 registers
+        switch (address - UART0_BASE) {
+            case 0: // Data register
+                // Write to data register sends a character
+                uart[0].data = value;
+                putchar(value);
+                fflush(stdout);
+                return;
+            case 1: // Status register (read-only)
+                return;
+            case 2: // Control register
+                uart[0].control = value;
+                return;
+        }
+    }
+    else if (address >= UART1_BASE && address < UART1_BASE + 4) {
+        // UART1 registers
+        switch (address - UART1_BASE) {
+            case 0: // Data register
+                uart[1].data = value;
+                // For UART1, we might log to a file or handle differently
+                printf("[UART1] Output: %c (0x%02X)\n", value, value);
+                return;
+            case 1: // Status register (read-only)
+                return;
+            case 2: // Control register
+                uart[1].control = value;
+                return;
+        }
+    }
+    else if (address == POST_CODE) {
+        post_code_value = value;
+        printf("[POST] Code: 0x%02X\n", value);
+        return;
+    }
+    
+    // Default behavior for other addresses
+    io_memory[io_addr] = value;
+}
+
+// Read a word from I/O (big-endian)
+word_t io_read_word(word_t address) {
+    byte_t high = io_read_byte(address);
+    byte_t low = io_read_byte(address + 1);
+    return (high << 8) | low;
+}
+
+// Write a word to I/O (big-endian)
+void io_write_word(word_t address, word_t value) {
+    io_write_byte(address, (value >> 8) & 0xFF);
+    io_write_byte(address + 1, value & 0xFF);
+}
+
+// Set front panel switches value
+void io_set_switches(byte_t value) {
+    switches_value = value;
+    printf("[SWITCHES] Set to: 0x%02X\n", value);
+}
+
+// Get front panel switches value
+byte_t io_get_switches(void) {
+    return switches_value;
+}
+
+// UART interface functions
+void uart_putc(int uart_num, char c) {
+    if (uart_num < 0 || uart_num > 1) {
+        printf("Error: Invalid UART number %d\n", uart_num);
+        return;
+    }
+    
+    // Write to the data register
+    if (uart_num == 0) {
+        io_write_byte(UART0_BASE, c);
+    } else {
+        io_write_byte(UART1_BASE, c);
+    }
+}
+
+int uart_getc(int uart_num) {
+    if (uart_num < 0 || uart_num > 1) {
+        printf("Error: Invalid UART number %d\n", uart_num);
+        return -1;
+    }
+    
+    // Check if data is available
+    if (!uart_has_data(uart_num)) {
+        return -1;  // No data available
+    }
+    
+    // Read from the data register
+    if (uart_num == 0) {
+        return io_read_byte(UART0_BASE);
+    } else {
+        return io_read_byte(UART1_BASE);
+    }
+}
+
+bool uart_has_data(int uart_num) {
+    if (uart_num < 0 || uart_num > 1) {
+        printf("Error: Invalid UART number %d\n", uart_num);
+        return false;
+    }
+    
+    return uart[uart_num].has_data;
+}
+
+void uart_set_callback(int uart_num, void (*callback)(char)) {
+    if (uart_num < 0 || uart_num > 1) {
+        printf("Error: Invalid UART number %d\n", uart_num);
+        return;
+    }
+    
+    uart[uart_num].callback = callback;
+}
+```
+
+This implementation includes:
+
+1. I/O memory space for device registers
+2. UART emulation with input/output handling
+3. Front panel switches emulation
+4. POST code display
+5. Multi-threading for handling asynchronous UART input
+6. Functions for reading and writing bytes/words to I/O devices
+
+Next, we'll implement the main emulator controller which ties everything together. Let me know when you're ready by saying "next step".
