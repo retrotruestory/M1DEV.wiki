@@ -737,3 +737,329 @@ This implementation includes:
 6. Functions for reading and writing bytes/words to I/O devices
 
 Next, we'll implement the main emulator controller which ties everything together. Let me know when you're ready by saying "next step".
+
+# Step 5: Emulator Controller Implementation
+
+Let's implement the emulator controller in `emulator.c`:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <signal.h>
+#include "../include/emulator.h"
+
+// Emulator state
+static bool running = false;
+static bool test_mode = false;
+static int test_status = 0;
+
+// Debug-related info
+static int total_instructions_executed = 0;
+static int cycles_executed = 0;
+
+// Breakpoints
+#define MAX_BREAKPOINTS 16
+static word_t breakpoints[MAX_BREAKPOINTS];
+static int num_breakpoints = 0;
+
+// Emulation speed control
+static int emulation_speed = 1;  // Default speed (1 = normal, >1 = faster)
+
+// Initialization
+void emulator_init(void) {
+    // Initialize CPU and memory subsystems
+    cpu_init();
+    memory_init();
+    io_init();
+    
+    // Reset breakpoints
+    num_breakpoints = 0;
+    
+    // Reset execution stats
+    total_instructions_executed = 0;
+    cycles_executed = 0;
+    
+    // Start with the emulator stopped
+    running = false;
+    
+    printf("Magic-1 Emulator initialized\n");
+}
+
+// Check if a specific address has a breakpoint
+static bool is_breakpoint(word_t address) {
+    for (int i = 0; i < num_breakpoints; i++) {
+        if (breakpoints[i] == address) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Main execution loop
+void emulator_run(void) {
+    if (running) {
+        printf("Emulator is already running\n");
+        return;
+    }
+    
+    running = true;
+    printf("Starting emulation at PC=0x%04X\n", cpu_get_pc());
+    
+    while (running) {
+        word_t current_pc = cpu_get_pc();
+        
+        // Check for breakpoints
+        if (is_breakpoint(current_pc)) {
+            printf("Breakpoint hit at 0x%04X\n", current_pc);
+            running = false;
+            break;
+        }
+        
+        // Execute one instruction
+        int cycles = cpu_execute_instruction();
+        
+        // Check for execution errors
+        if (cycles < 0) {
+            printf("Execution error at PC=0x%04X\n", current_pc);
+            running = false;
+            break;
+        }
+        
+        // Update execution stats
+        total_instructions_executed++;
+        cycles_executed += cycles;
+        
+        // Optional: Add delay to control emulation speed
+        if (emulation_speed == 1) {
+            // Normal speed - add a tiny delay to prevent CPU from running at full speed
+            usleep(1);  // 1 microsecond
+        } else if (emulation_speed < 1) {
+            // Slow speed for debugging
+            usleep(1000 * (1 - emulation_speed));  // Delay proportional to slowdown
+        }
+        // For emulation_speed > 1, we don't add any delays (run as fast as possible)
+    }
+}
+
+// Execute a single instruction
+void emulator_step(void) {
+    word_t current_pc = cpu_get_pc();
+    printf("Executing single instruction at PC=0x%04X\n", current_pc);
+    
+    int cycles = cpu_execute_instruction();
+    
+    // Update execution stats
+    if (cycles > 0) {
+        total_instructions_executed++;
+        cycles_executed += cycles;
+        printf("Executed instruction, new PC=0x%04X\n", cpu_get_pc());
+    } else {
+        printf("Execution error at PC=0x%04X\n", current_pc);
+    }
+}
+
+// Stop execution
+void emulator_stop(void) {
+    if (running) {
+        running = false;
+        printf("Emulation stopped at PC=0x%04X\n", cpu_get_pc());
+        printf("Instructions executed: %d\n", total_instructions_executed);
+    } else {
+        printf("Emulator is already stopped\n");
+    }
+}
+
+// Reset the emulator to initial state
+void emulator_reset(void) {
+    // Stop execution first
+    running = false;
+    
+    // Reset CPU, which will reset PC and registers
+    cpu_reset();
+    
+    // Reset execution stats
+    total_instructions_executed = 0;
+    cycles_executed = 0;
+    
+    printf("Emulator reset\n");
+}
+
+// Load a ROM/binary file
+int emulator_load_rom(const char* filename) {
+    // Default loading address is 0 (ROM area)
+    return memory_load_binary(filename, 0);
+}
+
+// Load a binary file at a specific address
+int emulator_load_binary(const char* filename, word_t address) {
+    return memory_load_binary(filename, address);
+}
+
+// Return current execution state
+bool emulator_is_running(void) {
+    return running;
+}
+
+// Set execution speed
+void emulator_set_speed(int speed) {
+    if (speed < 0) {
+        printf("Invalid emulation speed %d\n", speed);
+        return;
+    }
+    
+    emulation_speed = speed;
+    printf("Emulation speed set to %d\n", speed);
+}
+
+// Shutdown the emulator
+void emulator_shutdown(void) {
+    // Stop execution first
+    emulator_stop();
+    
+    // Close peripherals
+    io_shutdown();
+    
+    // Any other cleanup needed
+    printf("Magic-1 emulator shut down\n");
+}
+
+// Debugging interfaces
+void emulator_dump_registers(void) {
+    cpu_dump_state();
+}
+
+void emulator_dump_memory(word_t start, word_t length) {
+    memory_dump(start, length);
+}
+
+// Breakpoint management
+void emulator_set_breakpoint(word_t address) {
+    if (num_breakpoints >= MAX_BREAKPOINTS) {
+        printf("Maximum number of breakpoints reached\n");
+        return;
+    }
+    
+    // Check if breakpoint already exists
+    for (int i = 0; i < num_breakpoints; i++) {
+        if (breakpoints[i] == address) {
+            printf("Breakpoint already set at 0x%04X\n", address);
+            return;
+        }
+    }
+    
+    // Add breakpoint
+    breakpoints[num_breakpoints++] = address;
+    printf("Breakpoint set at 0x%04X\n", address);
+}
+
+void emulator_clear_breakpoint(word_t address) {
+    for (int i = 0; i < num_breakpoints; i++) {
+        if (breakpoints[i] == address) {
+            // Remove this breakpoint by shifting the rest down
+            for (int j = i; j < num_breakpoints - 1; j++) {
+                breakpoints[j] = breakpoints[j + 1];
+            }
+            num_breakpoints--;
+            printf("Breakpoint cleared at 0x%04X\n", address);
+            return;
+        }
+    }
+    
+    printf("No breakpoint found at 0x%04X\n", address);
+}
+
+void emulator_clear_all_breakpoints(void) {
+    num_breakpoints = 0;
+    printf("All breakpoints cleared\n");
+}
+
+void emulator_list_breakpoints(void) {
+    if (num_breakpoints == 0) {
+        printf("No breakpoints set\n");
+        return;
+    }
+    
+    printf("Current breakpoints:\n");
+    for (int i = 0; i < num_breakpoints; i++) {
+        printf("  %d: 0x%04X\n", i, breakpoints[i]);
+    }
+}
+
+// Test mode support
+void emulator_enable_test_mode(void) {
+    test_mode = true;
+    test_status = 0;
+    printf("Test mode enabled\n");
+}
+
+int emulator_get_test_status(void) {
+    return test_status;
+}
+
+// Set test status (called by test ROM to indicate pass/fail)
+void emulator_set_test_status(int status) {
+    if (test_mode) {
+        test_status = status;
+        printf("Test status set to %d\n", status);
+    }
+}
+
+void emulator_print_test_report(void) {
+    if (!test_mode) {
+        printf("Not in test mode\n");
+        return;
+    }
+    
+    printf("Test report:\n");
+    printf("  Status: %s (%d)\n", test_status == 0 ? "PASS" : "FAIL", test_status);
+    printf("  Instructions executed: %d\n", total_instructions_executed);
+    printf("  Cycles executed: %d\n", cycles_executed);
+}
+```
+
+Now let's update the `emulator.h` file to include all the functions we've implemented:
+
+```c
+#ifndef MAGIC1_EMULATOR_H
+#define MAGIC1_EMULATOR_H
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include "cpu.h"
+#include "memory.h"
+#include "io.h"
+
+// Emulator control
+void emulator_init(void);
+void emulator_run(void);
+void emulator_step(void);
+void emulator_stop(void);
+void emulator_reset(void);
+void emulator_shutdown(void);
+int emulator_load_rom(const char* filename);
+int emulator_load_binary(const char* filename, word_t address);
+bool emulator_is_running(void);
+void emulator_set_speed(int speed);
+
+// Debug interfaces
+void emulator_dump_registers(void);
+void emulator_dump_memory(word_t start, word_t length);
+void emulator_set_breakpoint(word_t address);
+void emulator_clear_breakpoint(word_t address);
+void emulator_clear_all_breakpoints(void);
+void emulator_list_breakpoints(void);
+
+// Testing support
+void emulator_enable_test_mode(void);
+void emulator_set_test_status(int status);
+int emulator_get_test_status(void);
+void emulator_print_test_report(void);
+
+#endif // MAGIC1_EMULATOR_H
+```
+
+Next, let's implement a simple main program with command-line interface. Let me know when you're ready by saying "next step".
