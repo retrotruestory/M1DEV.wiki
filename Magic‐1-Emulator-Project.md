@@ -1063,3 +1063,398 @@ void emulator_print_test_report(void);
 ```
 
 Next, let's implement a simple main program with command-line interface. Let me know when you're ready by saying "next step".
+
+# Step 6: Implementing Main Program and Command-Line Interface
+
+Now let's implement the main program that will provide a command-line interface for interacting with the emulator:
+
+```c
+src/main.c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <signal.h>
+#include <readline/readline.h>
+#include <readline/history.h>
+#include "../include/emulator.h"
+
+// Function prototypes
+void handle_signal(int sig);
+void setup_signal_handlers(void);
+void command_loop(void);
+void process_command(char *line);
+void print_help(void);
+word_t parse_hex(const char *str);
+
+// Flag to indicate if we're exiting
+static bool exiting = false;
+
+int main(int argc, char *argv[]) {
+    printf("Magic-1 Emulator\n");
+    printf("Copyright (c) 2025\n\n");
+    
+    // Initialize the emulator
+    emulator_init();
+    
+    // Set up signal handlers
+    setup_signal_handlers();
+    
+    // Process command line arguments
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
+            printf("Usage: %s [options] [rom_file]\n", argv[0]);
+            printf("Options:\n");
+            printf("  -h, --help      Show this help message\n");
+            printf("  -r, --run       Run emulation after loading ROM\n");
+            printf("  -t, --test      Enable test mode\n");
+            printf("  -s, --speed N   Set emulation speed (default: 1)\n");
+            return 0;
+        } else if (strcmp(argv[i], "-r") == 0 || strcmp(argv[i], "--run") == 0) {
+            // Auto-run flag
+            emulator_run();
+        } else if (strcmp(argv[i], "-t") == 0 || strcmp(argv[i], "--test") == 0) {
+            // Enable test mode
+            emulator_enable_test_mode();
+        } else if (strcmp(argv[i], "-s") == 0 || strcmp(argv[i], "--speed") == 0) {
+            // Set speed
+            if (i + 1 < argc) {
+                int speed = atoi(argv[++i]);
+                if (speed > 0) {
+                    emulator_set_speed(speed);
+                } else {
+                    printf("Invalid speed value: %s\n", argv[i]);
+                }
+            } else {
+                printf("Missing speed value after -s/--speed\n");
+            }
+        } else if (i == argc - 1 && argv[i][0] != '-') {
+            // Last argument might be a ROM file
+            if (emulator_load_rom(argv[i]) < 0) {
+                printf("Failed to load ROM file: %s\n", argv[i]);
+                return 1;
+            }
+        } else {
+            printf("Unknown option: %s\n", argv[i]);
+            return 1;
+        }
+    }
+    
+    // Enter command loop
+    command_loop();
+    
+    // Cleanup and exit
+    emulator_shutdown();
+    printf("Goodbye!\n");
+    
+    return 0;
+}
+
+// Set up signal handlers
+void setup_signal_handlers(void) {
+    signal(SIGINT, handle_signal);
+    signal(SIGTERM, handle_signal);
+}
+
+// Signal handler
+void handle_signal(int sig) {
+    if (sig == SIGINT) {
+        // Ctrl-C, stop emulation
+        emulator_stop();
+        printf("\n[Interrupted]\n");
+    } else if (sig == SIGTERM) {
+        // Terminate signal, exit
+        exiting = true;
+        printf("\n[Terminated]\n");
+    }
+}
+
+// Main command loop
+void command_loop(void) {
+    char *line;
+    
+    printf("Type 'help' for a list of commands.\n");
+    
+    while (!exiting && (line = readline("Magic-1> ")) != NULL) {
+        if (*line) {
+            add_history(line);
+            process_command(line);
+        }
+        free(line);
+    }
+}
+
+// Process a command
+void process_command(char *line) {
+    char cmd[32];
+    char arg1[256];
+    char arg2[256];
+    
+    // Parse the command and up to two arguments
+    arg1[0] = arg2[0] = '\0';
+    sscanf(line, "%31s %255s %255s", cmd, arg1, arg2);
+    
+    if (strcmp(cmd, "help") == 0 || strcmp(cmd, "?") == 0) {
+        print_help();
+    }
+    else if (strcmp(cmd, "quit") == 0 || strcmp(cmd, "exit") == 0) {
+        exiting = true;
+    }
+    else if (strcmp(cmd, "reset") == 0) {
+        emulator_reset();
+    }
+    else if (strcmp(cmd, "run") == 0 || strcmp(cmd, "r") == 0) {
+        emulator_run();
+    }
+    else if (strcmp(cmd, "step") == 0 || strcmp(cmd, "s") == 0) {
+        // Single step one instruction
+        emulator_step();
+    }
+    else if (strcmp(cmd, "stop") == 0) {
+        emulator_stop();
+    }
+    else if (strcmp(cmd, "load") == 0 || strcmp(cmd, "l") == 0) {
+        if (arg1[0]) {
+            if (arg2[0]) {
+                // Load binary at specific address
+                word_t addr = parse_hex(arg2);
+                if (emulator_load_binary(arg1, addr) < 0) {
+                    printf("Failed to load file %s at address 0x%04X\n", arg1, addr);
+                }
+            } else {
+                // Load ROM at default address
+                if (emulator_load_rom(arg1) < 0) {
+                    printf("Failed to load ROM file: %s\n", arg1);
+                }
+            }
+        } else {
+            printf("Usage: load <filename> [address]\n");
+        }
+    }
+    else if (strcmp(cmd, "registers") == 0 || strcmp(cmd, "reg") == 0) {
+        emulator_dump_registers();
+    }
+    else if (strcmp(cmd, "memory") == 0 || strcmp(cmd, "mem") == 0) {
+        if (arg1[0]) {
+            word_t addr = parse_hex(arg1);
+            word_t length = 64;  // Default dump length
+            
+            if (arg2[0]) {
+                length = parse_hex(arg2);
+            }
+            
+            emulator_dump_memory(addr, length);
+        } else {
+            printf("Usage: memory <start_addr> [length]\n");
+        }
+    }
+    else if (strcmp(cmd, "disasm") == 0 || strcmp(cmd, "d") == 0) {
+        if (arg1[0]) {
+            word_t addr = parse_hex(arg1);
+            word_t length = 16;  // Default disassembly length
+            
+            if (arg2[0]) {
+                length = parse_hex(arg2);
+            }
+            
+            emulator_disasm_memory(addr, length);
+        } else {
+            printf("Usage: disasm <start_addr> [length]\n");
+        }
+    }
+    else if (strcmp(cmd, "break") == 0 || strcmp(cmd, "b") == 0) {
+        if (arg1[0]) {
+            word_t addr = parse_hex(arg1);
+            emulator_set_breakpoint(addr);
+        } else {
+            printf("Usage: break <address>\n");
+        }
+    }
+    else if (strcmp(cmd, "clear") == 0 || strcmp(cmd, "c") == 0) {
+        if (arg1[0]) {
+            word_t addr = parse_hex(arg1);
+            emulator_clear_breakpoint(addr);
+        } else {
+            // Clear all breakpoints
+            emulator_clear_all_breakpoints();
+        }
+    }
+    else if (strcmp(cmd, "list") == 0) {
+        emulator_list_breakpoints();
+    }
+    else if (strcmp(cmd, "speed") == 0) {
+        if (arg1[0]) {
+            int speed = atoi(arg1);
+            if (speed > 0) {
+                emulator_set_speed(speed);
+            } else {
+                printf("Invalid speed value: %s\n", arg1);
+            }
+        } else {
+            printf("Usage: speed <value>\n");
+        }
+    }
+    else if (strcmp(cmd, "test") == 0) {
+        if (strcmp(arg1, "enable") == 0) {
+            emulator_enable_test_mode();
+        } else if (strcmp(arg1, "status") == 0) {
+            printf("Test status: %d\n", emulator_get_test_status());
+        } else if (strcmp(arg1, "report") == 0) {
+            emulator_print_test_report();
+        } else {
+            printf("Usage: test [enable|status|report]\n");
+        }
+    }
+    else {
+        printf("Unknown command: %s\nType 'help' for a list of commands.\n", cmd);
+    }
+}
+
+// Print help
+void print_help(void) {
+    printf("Available commands:\n");
+    printf("  help, ?               Show this help message\n");
+    printf("  quit, exit            Exit the emulator\n");
+    printf("  reset                 Reset the CPU\n");
+    printf("  run, r                Start emulation\n");
+    printf("  step, s               Execute a single instruction\n");
+    printf("  stop                  Stop emulation\n");
+    printf("  load, l <file> [addr] Load a binary file, optionally at address\n");
+    printf("  registers, reg        Display CPU registers\n");
+    printf("  memory, mem <addr> [len]  Dump memory content\n");
+    printf("  disasm, d <addr> [len]    Disassemble memory\n");
+    printf("  break, b <addr>       Set a breakpoint at address\n");
+    printf("  clear, c [addr]       Clear breakpoint(s)\n");
+    printf("  list                  List all breakpoints\n");
+    printf("  speed <value>         Set emulation speed\n");
+    printf("  test <subcmd>         Test commands (enable|status|report)\n");
+}
+
+// Parse a hex string to a word
+word_t parse_hex(const char *str) {
+    word_t value = 0;
+    
+    // Check for 0x prefix
+    if (str[0] == '0' && (str[1] == 'x' || str[1] == 'X')) {
+        sscanf(str + 2, "%hx", &value);
+    } else {
+        sscanf(str, "%hx", &value);
+    }
+    
+    return value;
+}
+```
+
+Now, let's implement the memory.h file which is referenced by the other files:
+
+```c
+#ifndef MAGIC1_MEMORY_H
+#define MAGIC1_MEMORY_H
+
+#include <stdint.h>
+#include "cpu.h"
+
+// Memory size definitions
+#define MEMORY_SIZE (64*1024)   // 64KB total memory
+#define ROM_SIZE    (8*1024)    // 8KB ROM at the beginning
+
+// Page table entry flags
+#define PAGE_PRESENT     0x8000  // Page is present
+#define PAGE_NOT_PRESENT 0x0000  // Page is not present
+#define PAGE_WRITABLE    0x4000  // Page is writable
+#define PAGE_EXECUTABLE  0x2000  // Page is executable
+
+// Memory access functions
+void memory_init(void);
+byte_t memory_read_byte(word_t address);
+void memory_write_byte(word_t address, byte_t value);
+word_t memory_read_word(word_t address);
+void memory_write_word(word_t address, word_t value);
+int memory_load_binary(const char* filename, word_t address);
+void memory_dump(word_t start, word_t length);
+
+// Paging functions
+void write_code_pte(word_t address, word_t value);
+void write_data_pte(word_t address, word_t value);
+word_t read_code_pte(word_t address);
+word_t read_data_pte(word_t address);
+void paging_on(void);
+void paging_off(void);
+
+#endif // MAGIC1_MEMORY_H
+```
+
+Finally, we need to add the disassembly function that was referenced but not implemented:
+
+```c
+// Add this function to the existing emulator.c file
+
+void emulator_disasm_memory(word_t start, word_t length) {
+    printf("Disassembly from 0x%04X for %d bytes:\n", start, length);
+    
+    word_t address = start;
+    while (address < start + length) {
+        // Read opcode
+        byte_t opcode = memory_read_byte(address);
+        
+        // Print address
+        printf("%04X: ", address);
+        
+        // Basic disassembly (this would be expanded based on Magic-1 instruction set)
+        switch (opcode) {
+            case 0x00:
+                printf("NOP");
+                address++;
+                break;
+            // Add more instructions here based on the Magic-1 instruction set
+            default:
+                printf("DB %02X", opcode);  // Unknown opcode
+                address++;
+        }
+        printf("\n");
+    }
+}
+```
+
+To complete the emulator, we should also create a Makefile for building the project:
+
+```makefile
+CC = gcc
+CFLAGS = -Wall -Werror -g -O2 -Iinclude
+LDFLAGS = -lreadline
+
+SRC_DIR = src
+INC_DIR = include
+OBJ_DIR = obj
+BIN_DIR = bin
+
+SRCS = $(wildcard $(SRC_DIR)/*.c)
+OBJS = $(patsubst $(SRC_DIR)/%.c, $(OBJ_DIR)/%.o, $(SRCS))
+TARGET = $(BIN_DIR)/magic1-emu
+
+.PHONY: all clean
+
+all: $(TARGET)
+
+$(TARGET): $(OBJS) | $(BIN_DIR)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BIN_DIR) $(OBJ_DIR):
+	mkdir -p $@
+
+clean:
+	rm -rf $(OBJ_DIR) $(BIN_DIR)
+
+# Dependencies
+$(OBJ_DIR)/main.o: $(SRC_DIR)/main.c $(INC_DIR)/emulator.h
+$(OBJ_DIR)/cpu.o: $(SRC_DIR)/cpu.c $(INC_DIR)/cpu.h $(INC_DIR)/memory.h
+$(OBJ_DIR)/memory.o: $(SRC_DIR)/memory.c $(INC_DIR)/memory.h $(INC_DIR)/io.h
+$(OBJ_DIR)/io.o: $(SRC_DIR)/io.c $(INC_DIR)/io.h $(INC_DIR)/cpu.h
+$(OBJ_DIR)/emulator.o: $(SRC_DIR)/emulator.c $(INC_DIR)/emulator.h $(INC_DIR)/cpu.h $(INC_DIR)/memory.h $(INC_DIR)/io.h
+```
+
+Let me know when you're ready to proceed to the next step, which will involve implementing the instruction set decoder for the Magic-1 CPU.
+
