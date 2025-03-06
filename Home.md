@@ -14,6 +14,7 @@ The information here will be divided into the following topics:
 * Magic-1 architecture: 
   - [In-Depth Magic-1 Technical Analysis](https://github.com/retrotruestory/M1DEV/wiki/In%E2%80%90Depth-Magic%E2%80%901-Technical-Analysis)
   - [Magic-1 Signal Control and Interconnection Analysis](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Signal-Control-and-Interconnection-Analysis)
+  - [Magic-1 Technical Architecture Specifications](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Technical-Architecture-Specifications)
   - [Magic-1 architecture overview](https://github.com/retrotruestory/M1DEV/wiki/Magic-Architecture-Overview)
   - [mcode_rec_t structure as defined in mcode.h](https://github.com/retrotruestory/M1DEV/wiki/mcode_rec_t-structure-as-defined-in-mcode.h)
   - [Clocks](https://github.com/retrotruestory/M1DEV/wiki/Clocks)
