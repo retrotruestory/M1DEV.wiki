@@ -1658,3 +1658,258 @@ For our next phase of development, we should focus on:
    - Add execution history/trace capabilities
    - Implement memory and register editing through the UI
    - Create a stack view to visualize the program stack
+
+
+# Fixing the Magic-1 CPU Implementation in CPU.cpp
+
+Based on the errors in the build log, I've identified several critical issues in the Magic-1 emulator CPU implementation. I'll address these issues systematically, focusing on the core problems that are causing the build to fail.
+
+## Step 1: Fix Header Inclusion and Namespace Issues
+
+The most pressing issue is that we're missing essential headers, particularly `<cstddef>` which contains the definition of `size_t`. The compiler errors suggest this is causing template-related failures in the standard library.
+
+Let's modify the beginning of the file:
+
+```cpp
+#include "cpu.h"
+#include "memory.h"
+#include <cstddef>  // Add this for size_t
+#include <cstdint>  // Add this for uint16_t, etc.
+#include <stdexcept>
+#include <sstream>
+#include <iostream>
+#include <iomanip>
+#include <queue>
+#include <algorithm>  // For std::min
+
+namespace magic1 {
+```
+
+## Step 2: Fix Duplicate Method Implementations
+
+There are duplicate implementations of `getBusSource` and `setDestination` in the file. Let's remove the duplicates:
+
+```cpp
+// Remove the duplicate getBusValue method (around line 650)
+// Remove the duplicate setDestination method (around line 890)
+// Also remove the duplicate executeALU method near the end of the file
+```
+
+## Step 3: Fix Flag Constants and Usage
+
+Ensure consistent use of flag constants:
+
+```cpp
+// Replace all instances of FLAG_ZERO with FLAG_ZERO_BIT
+// Replace all instances of FLAG_NEGATIVE with FLAG_NEGATIVE_BIT
+// Replace all instances of FLAG_CARRY with FLAG_CARRY_BIT
+// Replace all instances of FLAG_OVERFLOW with FLAG_OVERFLOW_BIT
+// Replace all instances of FLAG_INTERRUPT_ENABLE with FLAG_INTERRUPT_ENABLE_BIT
+```
+
+## Step 4: Fix Microcode Handling Methods
+
+Let's ensure the MicroInstruction structure is correctly handled:
+
+```cpp
+#ifndef MAGIC1_TYPES_H
+#define MAGIC1_TYPES_H
+
+#include <cstdint>
+#include <cstddef>
+
+namespace magic1 {
+
+// Define core types
+using Byte = uint8_t;
+using Word = uint16_t;
+using Address = uint16_t;
+
+// Define the MicroInstruction structure
+struct MicroInstruction {
+    uint8_t control;
+    uint8_t next_addr;
+    uint8_t alu_op;
+    uint8_t bus_l;
+    uint8_t bus_r;
+    uint8_t dest;
+    uint8_t mem_read;
+    uint8_t mem_write;
+    uint8_t byte_mode;
+    uint8_t alu_enable;
+    uint8_t reg_write;
+    uint8_t flag_update;
+    uint8_t branch;
+    uint8_t condition;
+    uint16_t nextAddress;
+    uint16_t branch_address;
+    uint8_t specialOp;
+};
+
+// Control signals structure
+struct ControlSignals {
+    bool memRead;
+    bool memWrite;
+    bool aluEnable;
+    bool regWrite;
+};
+
+// Constants
+constexpr int MAX_MICROCODE_SIZE = 2048;
+constexpr int NUM_REGISTERS = 16;
+
+} // namespace magic1
+
+#endif // MAGIC1_TYPES_H
+```
+
+## Step 5: Fix CPU Constants and Flags
+
+```cpp
+#ifndef MAGIC1_CPU_CONSTANTS_H
+#define MAGIC1_CPU_CONSTANTS_H
+
+namespace magic1 {
+
+// Register indices enum
+enum RegisterIndices {
+    REG_R0 = 0,  // Register A
+    REG_R1 = 1,  // Register B
+    REG_R2 = 2,  // Register C
+    REG_R3 = 3,  // Register D
+    REG_R4 = 4,
+    REG_R5 = 5,
+    REG_R6 = 6,
+    REG_R7 = 7,
+    REG_PC = 8,   // Program Counter
+    REG_SP = 9,   // Stack Pointer
+    REG_IR = 10,  // Instruction Register
+    REG_MAR = 11, // Memory Address Register
+    REG_MDR = 12, // Memory Data Register
+    REG_FLAG = 13, // Flags Register
+    
+    REG_COUNT = 16 // Total register count
+};
+
+// Flag bits enum
+enum FlagBits {
+    FLAG_ZERO_BIT = 0x01,      // Zero flag (bit 0)
+    FLAG_NEGATIVE_BIT = 0x02,  // Negative flag (bit 1)
+    FLAG_CARRY_BIT = 0x04,     // Carry flag (bit 2)
+    FLAG_OVERFLOW_BIT = 0x08,  // Overflow flag (bit 3)
+    FLAG_INTERRUPT_ENABLE_BIT = 0x10 // Interrupt enable flag (bit 4)
+};
+
+// Control bits for microcode
+enum ControlBits {
+    CONTROL_MREAD = 0x01,  // Memory read
+    CONTROL_MWRITE = 0x02, // Memory write
+    CONTROL_MBYTE = 0x04,  // Memory byte operation (vs word)
+    CONTROL_BRANCH = 0x08  // Microcode branch
+};
+
+// Interrupt type enum
+enum class InterruptType {
+    RESET = 0,
+    NMI = 1,   // Non-maskable interrupt
+    IRQ = 2,   // Regular interrupt
+    TRAP = 3,  // Software trap/exception
+    SYSCALL = 4 // System call
+};
+
+// ALU operations enum
+enum class AluOp {
+    PASS_A,
+    PASS_B,
+    ADD,
+    SUB,
+    AND,
+    OR,
+    XOR,
+    NOT,
+    SHL,
+    SHR,
+    ASR,
+    ROL,
+    ROR,
+    INCREMENT,
+    DECREMENT,
+    NEGATE
+};
+
+// Special operation enum
+enum class SpecialOp {
+    NONE = 0,
+    HALT,
+    INTERRUPT,
+    ENABLE_INTERRUPTS,
+    DISABLE_INTERRUPTS,
+    SYSCALL
+};
+
+// Special bus sources
+enum BusSource {
+    BUS_ZERO = 0xF0,   // Constant 0
+    BUS_ONE = 0xF1,    // Constant 1
+    BUS_NEG_ONE = 0xF2, // Constant -1
+    BUS_IMM8 = 0xF3,   // Immediate 8-bit value from IR
+    BUS_IMM16 = 0xF4   // Immediate 16-bit value from memory
+};
+
+// Special destination values
+enum DestReg {
+    DEST_NONE = 0xF0,     // No destination
+    DEST_PC_BRANCH = 0xF1 // PC for branch
+};
+
+} // namespace magic1
+
+#endif // MAGIC1_CPU_CONSTANTS_H
+```
+
+## Step 6: Fix Syscall Handling
+
+```cpp
+#ifndef MAGIC1_SYSCALL_H
+#define MAGIC1_SYSCALL_H
+
+#include <functional>
+#include <map>
+#include <string>
+#include <cstddef>
+
+namespace magic1 {
+
+class CPU;
+
+// Function pointer type for syscall handlers
+using SyscallHandler = std::function<bool(CPU*, uint16_t)>;
+
+// Map type for syscall handlers
+using SyscallHandlers = std::map<uint16_t, SyscallHandler>;
+
+// Structure for common syscall callbacks
+struct SyscallCallbacks {
+    std::function<void(char)> printChar;
+    std::function<void(const std::string&)> printString;
+    std::function<int()> readChar;
+    std::function<std::string(size_t)> readString;
+};
+
+} // namespace magic1
+
+#endif // MAGIC1_SYSCALL_H
+```
+
+## Conclusion
+
+These changes should resolve the primary build issues in the Magic-1 CPU emulator. The key fixes include:
+
+1. Adding missing `<cstddef>` header to provide the `size_t` definition
+2. Removing duplicate method implementations
+3. Ensuring consistent flag naming and usage
+4. Properly defining and handling the MicroInstruction structure
+5. Ensuring correct namespace usage to avoid conflicts
+6. Implementing proper syscall handling
+
+These changes maintain compatibility with the MAGIC-1 architecture as described in the documentation while resolving the build errors. Additional optimizations and improvements could be made in the future, but this should get the build working.
