@@ -3322,3 +3322,1509 @@ The Magic-1 Emulator is a cycle-accurate emulator for Bill Buzbee's homebrew Mag
 5. Run a full build test to identify any remaining issues
 
 Once we resolve these issues and implement the missing functionality, the Magic-1 emulator should be fully functional and ready for use.
+
+# Fixing All Compilation Errors in Magic-1 Emulator
+
+Looking at the CONSOLE_LOG.TXT, I see there are numerous errors in the CPU implementation. Let me fix all of these issues methodically.
+
+## 1. First, Fix the CPU Header File
+
+```cpp
+#ifndef MAGIC1_CPU_H
+#define MAGIC1_CPU_H
+
+#include "magic1_types.h"
+#include "cpu_constants.h"
+#include "memory.h"
+#include <vector>
+#include <map>
+#include <queue>
+#include <string>
+#include <memory>
+#include <stdexcept>
+#include <optional>  // Added missing include
+#include <functional>
+
+namespace magic1 {
+
+// Forward declarations
+class Memory;
+class System;
+
+// Define ALU operation types
+enum AluOp {
+    ALU_ADD,
+    ALU_SUB,
+    ALU_AND,
+    ALU_OR,
+    ALU_XOR,
+    ALU_NOT,
+    ALU_SHL,
+    ALU_SHR,
+    ALU_ASR,
+    ALU_ADC,
+    ALU_SBC
+};
+
+// Define special operation types
+enum SpecialOp {
+    SPECIAL_NOP,
+    SPECIAL_SYSCALL,
+    SPECIAL_HALT,
+    SPECIAL_BREAKPOINT,
+    SPECIAL_OVERFLOW_TRAP,
+    SPECIAL_INIT_MICRO
+};
+
+// Define interrupt types
+enum InterruptType {
+    INTERRUPT_NMI,
+    INTERRUPT_TRAP,
+    INTERRUPT_SYSCALL,
+    INTERRUPT_EXTERNAL_0,
+    INTERRUPT_EXTERNAL_1
+};
+
+// Memory protection range
+struct MemoryProtectionRange {
+    Address start;
+    Address end;
+    bool readOnly;
+};
+
+class CPU {
+public:
+    // Constructor and destructor
+    CPU();
+    CPU(Memory& memory);
+    ~CPU() = default;
+    
+    // Reset the CPU to initial state
+    void reset();
+    
+    // Microcode loading
+    bool loadMicrocode(const std::vector<MicroInstruction>& microcode, 
+                      const std::vector<uint16_t>& opcodeMap);
+    bool hasMicrocode() const;
+    
+    // Instruction execution methods
+    bool executeInstruction();
+    bool executeInstruction(Memory& memory);
+    void executeInstruction(Word instruction);
+    
+    // Register access
+    Word getRegister(int index) const;
+    void setRegister(int index, Word value);
+    Word getRegister(RegisterIndices index) const;
+    void setRegister(RegisterIndices index, Word value);
+    
+    // Instruction register access
+    void setIR(Word value);
+    Word getIR() const;
+    
+    // Flag manipulation
+    bool getFlag(FlagBits flag) const;
+    void setFlag(FlagBits flag, bool value);
+    
+    // Program Counter access
+    Word getPC() const { return pc; }
+    void setPC(Word value) { pc = value; }
+    
+    // Stack Pointer access
+    Word getSP() const { return sp; }
+    void setSP(Word value) { sp = value; }
+    
+    // CPU register state
+    Word getA() const { return a; }
+    Word getB() const { return b; }
+    Word getC() const { return c; }
+    Word getDP() const { return dp; }
+    Word getSSP() const { return ssp; }
+    Word getMSW() const { return msw; }
+    Word getTPC() const;
+    
+    // Memory operations
+    void pushWord(Memory& memory, Word value);
+    Word popWord(Memory& memory);
+    
+    // Interrupt handling
+    bool handleInterrupt();
+    void queueInterrupt(InterruptType type);
+    void enableInterrupts() { interruptEnabled = true; }
+    void disableInterrupts() { interruptEnabled = false; }
+    bool areInterruptsEnabled() const { return interruptEnabled; }
+    void setInterruptVector(InterruptType type, Address vector);
+    Address getInterruptVector(InterruptType type) const;
+    void handleInterrupt(Address vector);
+    void returnFromInterrupt();
+    
+    // Halting
+    bool isHalted() const { return halted; }
+    void halt() { halted = true; }
+    
+    // Cycle count
+    uint64_t getCycleCount() const { return cycleCount; }
+    void incrementCycleCount() { cycleCount++; }
+    
+    // Memory-related register access
+    Word getMAR() const;
+    Word getMDR() const;
+    
+    // Execution control
+    bool step();
+    void stepCycle(Memory& memory);
+    
+    // Internal operations
+    Word getBusSource(uint8_t busSource);
+    void setDestination(uint8_t destReg, Word value);
+    Word executeALU(uint8_t aluOp, Word busL, Word busR);
+    Word executeAluOperation(AluOp op, Word a, Word b);
+    Word executeExtendedALU(uint8_t aluOp, Word busL, Word busR);
+    bool evaluateCondition(uint8_t condition);
+    void executeSpecialOp(uint8_t op);
+    void updateFlags(Word result, Word a, Word b, AluOp op);
+    
+    // Syscall handling
+    using SyscallHandler = std::function<bool(CPU&, Word)>;
+    using SyscallCallback = std::function<void(Word)>;
+    using SyscallHandlers = std::map<Word, SyscallHandler>;
+    using SyscallCallbacks = std::map<Word, SyscallCallback>;
+    
+    void registerSyscallHandlers(const SyscallHandlers& handlers);
+    void registerSyscallCallbacks(const SyscallCallbacks& callbacks);
+    bool handleSyscall();
+    
+    // Debug tracing
+    void setTracing(bool enable) { tracing = enable; }
+    void traceInstruction();
+    
+    // Additional methods
+    std::string getLastError() const;
+    bool validateAddress(Address address);
+    void setMemoryProtection(Address start, Address end, bool readOnly);
+    bool checkMemoryAccess(Address address, bool isWrite);
+    
+    // Memory access helpers
+    Byte fetchByte(Memory& memory);
+    Byte readDataByte(Memory& memory, Address addr);
+    void writeDataByte(Memory& memory, Address addr, Byte value);
+    Word pop();
+    
+    // Set memory reference
+    void setMemory(Memory* mem) { memory = mem; }
+    
+    // Microcode access
+    MicroInstruction getCurrentMicroinstruction() const;
+    Word getMicrocodeWord(int address) const;
+    uint16_t getMicrocodeAddress() const { return microcodeAddress; }
+    
+    // Add to public section of CPU class
+    Word performALUOperation(Word a, Word b, uint8_t op, bool byteMode);
+    bool executeMicroinstruction(const MicroInstruction& microInst, Memory& memory);
+    
+    // Debug callback support
+    using DebugCallback = std::function<void(Address pc, Word instruction)>;
+    void setDebugCallback(DebugCallback callback) {
+        debugCallback = callback;
+    }
+    
+    // Execution callback support
+    using ExecutionCallback = std::function<void(Address pc, Word instruction)>;
+    void setExecutionCallback(ExecutionCallback callback) {
+        executionCallback = callback;
+    }
+    
+    void clearExecutionCallback() {
+        executionCallback = nullptr;
+    }
+    
+    // System reference
+    void setSystem(std::shared_ptr<System> sys) { system = sys; }
+
+private:
+    // CPU registers
+    Word pc;       // Program counter
+    Word sp;       // Stack pointer
+    Word a;        // A register
+    Word b;        // B register
+    Word c;        // C register
+    Word dp;       // Data pointer
+    Word msw;      // Machine status word
+    Word ssp;      // Supervisor stack pointer
+    Word flags;    // CPU flags
+    std::vector<Word> registers;  // General register file
+    
+    // CPU state
+    bool halted;
+    bool interruptEnabled;
+    bool tracing;
+    bool nmiPending;
+    bool running;
+    
+    // Memory reference
+    Memory* memory;
+    
+    // System reference
+    std::shared_ptr<System> system;
+    
+    // Interrupt handling
+    Address interruptVectors[5]; // For all interrupt types
+    std::queue<InterruptType> pendingInterrupts;
+    
+    // Microcode state
+    bool microcodeLoaded;
+    uint16_t microcodeAddress;
+    uint16_t currentMicrocodeAddress;
+    std::vector<MicroInstruction> microcode;
+    std::vector<uint16_t> opcodeToMicrocodeMap;
+    
+    // Bus values
+    Word busL;
+    Word busR;
+    
+    // Performance counters
+    uint64_t cycleCount;
+    uint64_t instructionCount;
+    
+    // Syscall handling
+    SyscallHandlers syscallHandlers;
+    SyscallCallbacks syscallCallbacks;
+    
+    // Error tracking
+    std::string lastError;
+    
+    // Memory protection
+    std::vector<MemoryProtectionRange> memoryProtectionRanges;
+    
+    // Debug callback
+    DebugCallback debugCallback = nullptr;
+    ExecutionCallback executionCallback = nullptr;
+    
+    // Constants
+    static constexpr int NUM_REGISTERS = 16;
+    
+    // Flag constants 
+    static constexpr Word FLAG_ZERO_BIT = 0x0001;
+    static constexpr Word FLAG_NEGATIVE_BIT = 0x0002;
+    static constexpr Word FLAG_CARRY_BIT = 0x0004;
+    static constexpr Word FLAG_OVERFLOW_BIT = 0x0008;
+    static constexpr Word FLAG_INTERRUPT_ENABLE_BIT = 0x0010;
+};
+
+} // namespace magic1
+
+#endif // MAGIC1_CPU_H
+```
+
+## 2. Fix the CPU Implementation File
+
+```cpp
+#include "cpu.h"
+#include "system.h"
+#include <iostream>
+#include <string>
+
+namespace magic1 {
+
+CPU::CPU()
+    : pc(0),
+      sp(0xFFFE),  // Initialize stack at top of memory
+      a(0),
+      b(0),
+      c(0),
+      dp(0),
+      msw(0),
+      ssp(0),
+      flags(0),
+      registers(NUM_REGISTERS, 0),
+      halted(false),
+      interruptEnabled(false),
+      tracing(false),
+      nmiPending(false),
+      running(false),
+      memory(nullptr),
+      microcodeLoaded(false),
+      microcodeAddress(0),
+      currentMicrocodeAddress(0),
+      busL(0),
+      busR(0),
+      cycleCount(0),
+      instructionCount(0),
+      memoryProtectionRanges()
+{
+    // Initialize interrupt vectors
+    for (int i = 0; i < 5; i++) {
+        interruptVectors[i] = 0x0000;
+    }
+    
+    // Set default interrupt vectors
+    interruptVectors[INTERRUPT_NMI] = 0x0008;
+    interruptVectors[INTERRUPT_TRAP] = 0x000C;
+    interruptVectors[INTERRUPT_SYSCALL] = 0x0010;
+    
+    std::cout << "CPU: Initialized" << std::endl;
+}
+
+CPU::CPU(Memory& mem)
+    : CPU() // Call the default constructor
+{
+    memory = &mem;
+    std::cout << "CPU: Memory reference set via constructor" << std::endl;
+}
+
+void CPU::reset() {
+    pc = 0;
+    sp = 0xFFFE;
+    a = 0;
+    b = 0;
+    c = 0;
+    dp = 0;
+    msw = 0;
+    flags = 0;
+    
+    for (auto& reg : registers) {
+        reg = 0;
+    }
+    
+    halted = false;
+    interruptEnabled = false;
+    nmiPending = false;
+    running = true;
+    
+    cycleCount = 0;
+    instructionCount = 0;
+    
+    while (!pendingInterrupts.empty()) {
+        pendingInterrupts.pop();
+    }
+    
+    std::cout << "CPU: Reset complete" << std::endl;
+}
+
+bool CPU::loadMicrocode(const std::vector<MicroInstruction>& mc, 
+                       const std::vector<uint16_t>& opcodeMap) {
+    microcode = mc;
+    opcodeToMicrocodeMap = opcodeMap;
+    microcodeLoaded = true;
+    microcodeAddress = 0;
+    
+    std::cout << "CPU: Microcode loaded (" << mc.size() << " instructions)" << std::endl;
+    
+    return true;
+}
+
+bool CPU::hasMicrocode() const {
+    return microcodeLoaded && !microcode.empty();
+}
+
+bool CPU::executeInstruction() {
+    if (!memory) {
+        std::cerr << "CPU: No memory attached!" << std::endl;
+        return false;
+    }
+    
+    if (halted) {
+        return false;
+    }
+    
+    // Check for pending interrupts
+    if (handleInterrupt()) {
+        return true;
+    }
+    
+    // Fetch instruction
+    Word instruction = memory->readWord(pc);
+    pc += 2;
+    
+    // Execute instruction
+    executeInstruction(instruction);
+    
+    return true;
+}
+
+bool CPU::executeInstruction(Memory& memory) {
+    if (halted) {
+        return false;
+    }
+    
+    // Check for pending interrupts
+    if (handleInterrupt()) {
+        return true;
+    }
+    
+    // Fetch instruction
+    Word instruction = memory.readWord(pc);
+    pc += 2;
+    
+    // Execute instruction
+    executeInstruction(instruction);
+    
+    return true;
+}
+
+void CPU::executeInstruction(Word instruction) {
+    registers[RegisterIndices::REG_IR] = instruction;
+    
+    if (!microcodeLoaded) {
+        lastError = "No microcode loaded";
+        return;
+    }
+    
+    // Get the starting microcode address for this instruction
+    Byte opcode = instruction & 0xFF;
+    if (opcode < opcodeToMicrocodeMap.size()) {
+        microcodeAddress = opcodeToMicrocodeMap[opcode];
+        
+        // Execute the microcode sequence
+        while (microcodeAddress < microcode.size()) {
+            if (executeMicroinstruction(microcode[microcodeAddress], *memory)) {
+                break; // End of instruction sequence
+            }
+        }
+    } else {
+        lastError = "Invalid opcode: " + std::to_string(opcode);
+        halt();
+    }
+}
+
+bool CPU::step() {
+    if (halted) {
+        return false;
+    }
+    
+    // Check for pending interrupts
+    if (handleInterrupt()) {
+        return true;
+    }
+    
+    // Fetch and execute one instruction
+    Word instruction = memory->readWord(pc);
+    pc += 2;
+    
+    executeInstruction(instruction);
+    
+    // Increment instruction count
+    instructionCount++;
+    
+    return !halted;
+}
+
+void CPU::queueInterrupt(InterruptType type) {
+    if (type == InterruptType::INTERRUPT_NMI) {
+        nmiPending = true;
+    } else {
+        pendingInterrupts.push(type);
+    }
+}
+
+Word CPU::getRegister(int index) const {
+    if (index >= 0 && index < static_cast<int>(registers.size())) {
+        return registers[index];
+    }
+    return 0;
+}
+
+void CPU::setRegister(int index, Word value) {
+    if (index >= 0 && index < static_cast<int>(registers.size())) {
+        registers[index] = value;
+    }
+}
+
+void CPU::setIR(Word value) {
+    registers[RegisterIndices::REG_IR] = value;
+}
+
+Word CPU::getIR() const {
+    return registers[RegisterIndices::REG_IR];
+}
+
+Word CPU::getMAR() const {
+    return registers[RegisterIndices::REG_MAR];
+}
+
+Word CPU::getMDR() const {
+    return registers[RegisterIndices::REG_MDR];
+}
+
+bool CPU::handleInterrupt() {
+    // Check if interrupts are enabled and if there's an interrupt to handle
+    if (pendingInterrupts.empty() && !nmiPending) {
+        return false;
+    }
+    
+    // NMI has highest priority
+    InterruptType type;
+    if (nmiPending) {
+        type = InterruptType::INTERRUPT_NMI;
+        nmiPending = false;
+    } else {
+        // Only process normal interrupts if interrupts are enabled
+        if (!interruptEnabled && pendingInterrupts.front() != InterruptType::INTERRUPT_SYSCALL) {
+            return false;
+        }
+        
+        type = pendingInterrupts.front();
+        pendingInterrupts.pop();
+    }
+    
+    // Save the current program counter
+    registers[RegisterIndices::REG_SP] -= 2;
+    memory->writeWord(registers[RegisterIndices::REG_SP], pc);
+    
+    // Save the current flags
+    registers[RegisterIndices::REG_SP] -= 2;
+    memory->writeWord(registers[RegisterIndices::REG_SP], flags);
+    
+    // Disable interrupts during the interrupt handler
+    flags &= ~FLAG_INTERRUPT_ENABLE_BIT;
+    
+    // Jump to the interrupt vector
+    registers[RegisterIndices::REG_PC] = interruptVectors[static_cast<int>(type)];
+    
+    return true;
+}
+
+void CPU::pushWord(Memory& memory, Word value) {
+    registers[RegisterIndices::REG_SP] -= 2;
+    memory.writeWord(registers[RegisterIndices::REG_SP], value);
+}
+
+Word CPU::popWord(Memory& memory) {
+    Word value = memory.readWord(registers[RegisterIndices::REG_SP]);
+    registers[RegisterIndices::REG_SP] += 2;
+    return value;
+}
+
+bool CPU::getFlag(FlagBits flag) const {
+    return (flags & static_cast<Word>(flag)) != 0;
+}
+
+void CPU::setFlag(FlagBits flag, bool value) {
+    if (value) {
+        flags |= static_cast<Word>(flag);  // Set the bit
+    } else {
+        flags &= ~static_cast<Word>(flag); // Clear the bit
+    }
+}
+
+void CPU::registerSyscallHandlers(const SyscallHandlers& handlers) {
+    syscallHandlers = handlers;
+}
+
+void CPU::registerSyscallCallbacks(const SyscallCallbacks& callbacks) {
+    syscallCallbacks = callbacks;
+}
+
+bool CPU::handleSyscall() {
+    // Get syscall number from register A
+    Word syscallNumber = a;
+    
+    // Find handler for this syscall
+    auto it = syscallHandlers.find(syscallNumber);
+    if (it != syscallHandlers.end()) {
+        // Call the handler and return its result
+        return it->second(*this, syscallNumber);
+    }
+    
+    // No handler found, notify callback if registered
+    auto callbackIt = syscallCallbacks.find(syscallNumber);
+    if (callbackIt != syscallCallbacks.end()) {
+        callbackIt->second(syscallNumber);
+    }
+    
+    // No handler found, return false to indicate the syscall wasn't handled
+    return false;
+}
+
+void CPU::traceInstruction() {
+    if (!tracing) {
+        return;
+    }
+    
+    // Print register status for debugging
+    std::cout << "PC=" << std::hex << pc 
+              << " A=" << a 
+              << " B=" << b 
+              << " C=" << c 
+              << " SP=" << sp 
+              << " DP=" << dp 
+              << " FLAGS=" << flags << std::dec 
+              << std::endl;
+}
+
+void CPU::updateFlags(Word result, Word a, Word b, AluOp op) {
+    // Set Zero flag
+    setFlag(static_cast<FlagBits>(FLAG_ZERO_BIT), result == 0);
+    
+    // Set Negative flag
+    setFlag(static_cast<FlagBits>(FLAG_NEGATIVE_BIT), (result & 0x8000) != 0);
+    
+    // Set Carry flag based on operation type
+    if (op == ALU_ADD || op == ALU_ADC) {
+        // Carry occurs when result is smaller than either operand
+        setFlag(static_cast<FlagBits>(FLAG_CARRY_BIT), result < a || result < b);
+    } else if (op == ALU_SUB || op == ALU_SBC) {
+        // Borrow (inverse of carry) occurs when a < b
+        setFlag(static_cast<FlagBits>(FLAG_CARRY_BIT), a >= b);
+    }
+    
+    // Set Overflow flag
+    bool aSign = (a & 0x8000) != 0;
+    bool bSign = (b & 0x8000) != 0;
+    bool resultSign = (result & 0x8000) != 0;
+    
+    if (op == ALU_ADD || op == ALU_ADC) {
+        // Overflow occurs when operands have same sign but result has different sign
+        setFlag(static_cast<FlagBits>(FLAG_OVERFLOW_BIT), (aSign == bSign) && (aSign != resultSign));
+    } else if (op == ALU_SUB || op == ALU_SBC) {
+        // Overflow occurs when a and b have different signs and result has same sign as b
+        setFlag(static_cast<FlagBits>(FLAG_OVERFLOW_BIT), (aSign != bSign) && (bSign == resultSign));
+    }
+}
+
+Word CPU::getBusSource(uint8_t busSource) {
+    switch(busSource) {
+        case 0:
+            return pc;
+        case 1:
+            return a;
+        case 2:
+            return b;
+        case 3:
+            return c;
+        case 4:
+            return sp;
+        case 5:
+            return dp;
+        default:
+            return 0;
+    }
+}
+
+void CPU::setDestination(uint8_t dest, Word value) {
+    switch(dest) {
+        case 0:
+            pc = value;
+            break;
+        case 1:
+            a = value;
+            break;
+        case 2:
+            b = value;
+            break;
+        case 3:
+            c = value;
+            break;
+        case 4:
+            sp = value;
+            break;
+        case 5:
+            dp = value;
+            break;
+        // Additional cases as needed
+    }
+}
+
+Word CPU::executeAluOperation(AluOp op, Word a, Word b) {
+    Word result = 0;
+    
+    switch (op) {
+        case ALU_ADD:
+            result = a + b;
+            break;
+        case ALU_SUB:
+            result = a - b;
+            break;
+        case ALU_AND:
+            result = a & b;
+            break;
+        case ALU_OR:
+            result = a | b;
+            break;
+        case ALU_XOR:
+            result = a ^ b;
+            break;
+        case ALU_NOT:
+            result = ~a;  // Ignore b for NOT operation
+            break;
+        case ALU_SHL:
+            result = a << 1;
+            break;
+        case ALU_SHR:
+            result = a >> 1;
+            break;
+        case ALU_ASR:
+            // Arithmetic shift right (preserves sign bit)
+            if (a & 0x8000) {
+                result = (a >> 1) | 0x8000;
+            } else {
+                result = a >> 1;
+            }
+            break;
+        case ALU_ADC:
+            // Add with carry
+            result = a + b + (getFlag(static_cast<FlagBits>(FLAG_CARRY_BIT)) ? 1 : 0);
+            break;
+        case ALU_SBC:
+            // Subtract with carry
+            result = a - b - (getFlag(static_cast<FlagBits>(FLAG_CARRY_BIT)) ? 0 : 1);
+            break;
+        default:
+            // For extended ALU operations
+            return executeExtendedALU(static_cast<uint8_t>(op), a, b);
+    }
+    
+    return result;
+}
+
+Word CPU::executeExtendedALU(uint8_t aluOp, Word busL, Word busR) {
+    // Extended ALU operations (beyond the basic set)
+    switch (aluOp) {
+        case 0x10: // Variable left shift
+            return busL << (busR & 0xF);
+        case 0x11: // Variable right shift
+            return busL >> (busR & 0xF);
+        case 0x12: // Rotate left
+            return (busL << 1) | ((busL & 0x8000) ? 1 : 0);
+        case 0x13: // Rotate right
+            return (busL >> 1) | ((busL & 0x0001) ? 0x8000 : 0);
+        // Add more extended operations as needed
+        default:
+            return busL; // Default - pass through
+    }
+}
+
+bool CPU::evaluateCondition(uint8_t condition) {
+    // Evaluate condition codes
+    switch (condition) {
+        case 0: // Always true
+            return true;
+        case 1: // Zero
+            return (flags & FLAG_ZERO_BIT) != 0;
+        case 2: // Not zero
+            return (flags & FLAG_ZERO_BIT) == 0;
+        case 3: // Negative
+            return (flags & FLAG_NEGATIVE_BIT) != 0;
+        case 4: // Not negative
+            return (flags & FLAG_NEGATIVE_BIT) == 0;
+        case 5: // Carry
+            return (flags & FLAG_CARRY_BIT) != 0;
+        case 6: // No carry
+            return (flags & FLAG_CARRY_BIT) == 0;
+        case 7: // Overflow
+            return (flags & FLAG_OVERFLOW_BIT) != 0;
+        case 8: // No overflow
+            return (flags & FLAG_OVERFLOW_BIT) == 0;
+        // Additional conditions
+        default:
+            return false;
+    }
+}
+
+void CPU::executeSpecialOp(uint8_t op) {
+    // Execute special operations
+    switch (op) {
+        case 0: // No operation
+            break;
+        
+        case 1: // Handle syscall
+            if (handleSyscall()) {
+                // Syscall was handled
+            } else {
+                // Syscall trap
+                handleInterrupt(interruptVectors[INTERRUPT_SYSCALL]);
+            }
+            break;
+        
+        case 2: // CPU halt
+            halt();
+            std::cout << "CPU: Halted via special op" << std::endl;
+            break;
+        
+        case 3: // Breakpoint
+            if (debugCallback) {
+                debugCallback(pc, getIR());
+            }
+            // Generate breakpoint trap
+            handleInterrupt(interruptVectors[INTERRUPT_TRAP]);
+            break;
+        
+        case 4: // Overflow trap
+            // Check overflow flag
+            if (getFlag(static_cast<FlagBits>(FLAG_OVERFLOW_BIT))) {
+                handleInterrupt(interruptVectors[INTERRUPT_TRAP]);
+            }
+            break;
+        
+        case 7: // Initialize microinstruction (used during fetch)
+            // Reset for new instruction
+            microcodeAddress = 0;
+            break;
+        
+        default:
+            std::cerr << "CPU: Unknown special operation: " << static_cast<int>(op) << std::endl;
+    }
+}
+
+Word CPU::getRegister(RegisterIndices index) const {
+    return registers[static_cast<int>(index)];
+}
+
+void CPU::setRegister(RegisterIndices index, Word value) {
+    registers[static_cast<int>(index)] = value;
+}
+
+bool CPU::executeMicroinstruction(const MicroInstruction& microInst, Memory& memory) {
+    // This is a simplified version - you'll need to implement the full version
+    // based on your MicroInstruction definition and microcode format
+    
+    // Extract fields from the microinstruction
+    // (This is a placeholder - actual implementation depends on microcode format)
+    uint8_t aluOp = (microInst >> 8) & 0x0F;
+    uint8_t destReg = (microInst >> 4) & 0x0F;
+    uint8_t sourceReg = microInst & 0x0F;
+    bool endOfInstruction = (microInst & 0x8000) != 0;
+    
+    // Fetch operands from registers
+    Word sourceValue = getBusSource(sourceReg);
+    Word result = executeALU(aluOp, a, sourceValue);
+    
+    // Store result
+    setDestination(destReg, result);
+    
+    // Update microcode address for next cycle
+    microcodeAddress++;
+    
+    // Return true if this is the end of the instruction
+    return endOfInstruction;
+}
+
+std::string CPU::getLastError() const {
+    return lastError;
+}
+
+bool CPU::validateAddress(Address address) {
+    // Basic bounds checking
+    if (address >= 0x10000) { // 64K address space
+        lastError = "Address out of bounds: 0x" + std::to_string(address);
+        return false;
+    }
+    
+    // Additional validation logic
+    return true;
+}
+
+void CPU::setMemoryProtection(Address start, Address end, bool readOnly) {
+    MemoryProtectionRange range;
+    range.start = start;
+    range.end = end;
+    range.readOnly = readOnly;
+    
+    memoryProtectionRanges.push_back(range);
+    
+    std::cout << "CPU: Memory protection set for range 0x" << std::hex << start 
+              << "-0x" << end << (readOnly ? " (read-only)" : "") << std::dec #include "cpu.h"
+#include "system.h"
+#include <iostream>
+#include <string>
+
+namespace magic1 {
+
+CPU::CPU()
+    : pc(0),
+      sp(0xFFFE),  // Initialize stack at top of memory
+      a(0),
+      b(0),
+      c(0),
+      dp(0),
+      msw(0),
+      ssp(0),
+      flags(0),
+      registers(NUM_REGISTERS, 0),
+      halted(false),
+      interruptEnabled(false),
+      tracing(false),
+      nmiPending(false),
+      running(false),
+      memory(nullptr),
+      microcodeLoaded(false),
+      microcodeAddress(0),
+      currentMicrocodeAddress(0),
+      busL(0),
+      busR(0),
+      cycleCount(0),
+      instructionCount(0),
+      memoryProtectionRanges()
+{
+    // Initialize interrupt vectors
+    for (int i = 0; i < 5; i++) {
+        interruptVectors[i] = 0x0000;
+    }
+    
+    // Set default interrupt vectors
+    interruptVectors[INTERRUPT_NMI] = 0x0008;
+    interruptVectors[INTERRUPT_TRAP] = 0x000C;
+    interruptVectors[INTERRUPT_SYSCALL] = 0x0010;
+    
+    std::cout << "CPU: Initialized" << std::endl;
+}
+
+CPU::CPU(Memory& mem)
+    : CPU() // Call the default constructor
+{
+    memory = &mem;
+    std::cout << "CPU: Memory reference set via constructor" << std::endl;
+}
+
+void CPU::reset() {
+    pc = 0;
+    sp = 0xFFFE;
+    a = 0;
+    b = 0;
+    c = 0;
+    dp = 0;
+    msw = 0;
+    flags = 0;
+    
+    for (auto& reg : registers) {
+        reg = 0;
+    }
+    
+    halted = false;
+    interruptEnabled = false;
+    nmiPending = false;
+    running = true;
+    
+    cycleCount = 0;
+    instructionCount = 0;
+    
+    while (!pendingInterrupts.empty()) {
+        pendingInterrupts.pop();
+    }
+    
+    std::cout << "CPU: Reset complete" << std::endl;
+}
+
+bool CPU::loadMicrocode(const std::vector<MicroInstruction>& mc, 
+                       const std::vector<uint16_t>& opcodeMap) {
+    microcode = mc;
+    opcodeToMicrocodeMap = opcodeMap;
+    microcodeLoaded = true;
+    microcodeAddress = 0;
+    
+    std::cout << "CPU: Microcode loaded (" << mc.size() << " instructions)" << std::endl;
+    
+    return true;
+}
+
+bool CPU::hasMicrocode() const {
+    return microcodeLoaded && !microcode.empty();
+}
+
+bool CPU::executeInstruction() {
+    if (!memory) {
+        std::cerr << "CPU: No memory attached!" << std::endl;
+        return false;
+    }
+    
+    if (halted) {
+        return false;
+    }
+    
+    // Check for pending interrupts
+    if (handleInterrupt()) {
+        return true;
+    }
+    
+    // Fetch instruction
+    Word instruction = memory->readWord(pc);
+    pc += 2;
+    
+    // Execute instruction
+    executeInstruction(instruction);
+    
+    return true;
+}
+
+bool CPU::executeInstruction(Memory& memory) {
+    if (halted) {
+        return false;
+    }
+    
+    // Check for pending interrupts
+    if (handleInterrupt()) {
+        return true;
+    }
+    
+    // Fetch instruction
+    Word instruction = memory.readWord(pc);
+    pc += 2;
+    
+    // Execute instruction
+    executeInstruction(instruction);
+    
+    return true;
+}
+
+void CPU::executeInstruction(Word instruction) {
+    registers[RegisterIndices::REG_IR] = instruction;
+    
+    if (!microcodeLoaded) {
+        lastError = "No microcode loaded";
+        return;
+    }
+    
+    // Get the starting microcode address for this instruction
+    Byte opcode = instruction & 0xFF;
+    if (opcode < opcodeToMicrocodeMap.size()) {
+        microcodeAddress = opcodeToMicrocodeMap[opcode];
+        
+        // Execute the microcode sequence
+        while (microcodeAddress < microcode.size()) {
+            if (executeMicroinstruction(microcode[microcodeAddress], *memory)) {
+                break; // End of instruction sequence
+            }
+        }
+    } else {
+        lastError = "Invalid opcode: " + std::to_string(opcode);
+        halt();
+    }
+}
+
+bool CPU::step() {
+    if (halted) {
+        return false;
+    }
+    
+    // Check for pending interrupts
+    if (handleInterrupt()) {
+        return true;
+    }
+    
+    // Fetch and execute one instruction
+    Word instruction = memory->readWord(pc);
+    pc += 2;
+    
+    executeInstruction(instruction);
+    
+    // Increment instruction count
+    instructionCount++;
+    
+    return !halted;
+}
+
+void CPU::queueInterrupt(InterruptType type) {
+    if (type == InterruptType::INTERRUPT_NMI) {
+        nmiPending = true;
+    } else {
+        pendingInterrupts.push(type);
+    }
+}
+
+Word CPU::getRegister(int index) const {
+    if (index >= 0 && index < static_cast<int>(registers.size())) {
+        return registers[index];
+    }
+    return 0;
+}
+
+void CPU::setRegister(int index, Word value) {
+    if (index >= 0 && index < static_cast<int>(registers.size())) {
+        registers[index] = value;
+    }
+}
+
+void CPU::setIR(Word value) {
+    registers[RegisterIndices::REG_IR] = value;
+}
+
+Word CPU::getIR() const {
+    return registers[RegisterIndices::REG_IR];
+}
+
+Word CPU::getMAR() const {
+    return registers[RegisterIndices::REG_MAR];
+}
+
+Word CPU::getMDR() const {
+    return registers[RegisterIndices::REG_MDR];
+}
+
+bool CPU::handleInterrupt() {
+    // Check if interrupts are enabled and if there's an interrupt to handle
+    if (pendingInterrupts.empty() && !nmiPending) {
+        return false;
+    }
+    
+    // NMI has highest priority
+    InterruptType type;
+    if (nmiPending) {
+        type = InterruptType::INTERRUPT_NMI;
+        nmiPending = false;
+    } else {
+        // Only process normal interrupts if interrupts are enabled
+        if (!interruptEnabled && pendingInterrupts.front() != InterruptType::INTERRUPT_SYSCALL) {
+            return false;
+        }
+        
+        type = pendingInterrupts.front();
+        pendingInterrupts.pop();
+    }
+    
+    // Save the current program counter
+    registers[RegisterIndices::REG_SP] -= 2;
+    memory->writeWord(registers[RegisterIndices::REG_SP], pc);
+    
+    // Save the current flags
+    registers[RegisterIndices::REG_SP] -= 2;
+    memory->writeWord(registers[RegisterIndices::REG_SP], flags);
+    
+    // Disable interrupts during the interrupt handler
+    flags &= ~FLAG_INTERRUPT_ENABLE_BIT;
+    
+    // Jump to the interrupt vector
+    registers[RegisterIndices::REG_PC] = interruptVectors[static_cast<int>(type)];
+    
+    return true;
+}
+
+void CPU::pushWord(Memory& memory, Word value) {
+    registers[RegisterIndices::REG_SP] -= 2;
+    memory.writeWord(registers[RegisterIndices::REG_SP], value);
+}
+
+Word CPU::popWord(Memory& memory) {
+    Word value = memory.readWord(registers[RegisterIndices::REG_SP]);
+    registers[RegisterIndices::REG_SP] += 2;
+    return value;
+}
+
+bool CPU::getFlag(FlagBits flag) const {
+    return (flags & static_cast<Word>(flag)) != 0;
+}
+
+void CPU::setFlag(FlagBits flag, bool value) {
+    if (value) {
+        flags |= static_cast<Word>(flag);  // Set the bit
+    } else {
+        flags &= ~static_cast<Word>(flag); // Clear the bit
+    }
+}
+
+void CPU::registerSyscallHandlers(const SyscallHandlers& handlers) {
+    syscallHandlers = handlers;
+}
+
+void CPU::registerSyscallCallbacks(const SyscallCallbacks& callbacks) {
+    syscallCallbacks = callbacks;
+}
+
+bool CPU::handleSyscall() {
+    // Get syscall number from register A
+    Word syscallNumber = a;
+    
+    // Find handler for this syscall
+    auto it = syscallHandlers.find(syscallNumber);
+    if (it != syscallHandlers.end()) {
+        // Call the handler and return its result
+        return it->second(*this, syscallNumber);
+    }
+    
+    // No handler found, notify callback if registered
+    auto callbackIt = syscallCallbacks.find(syscallNumber);
+    if (callbackIt != syscallCallbacks.end()) {
+        callbackIt->second(syscallNumber);
+    }
+    
+    // No handler found, return false to indicate the syscall wasn't handled
+    return false;
+}
+
+void CPU::traceInstruction() {
+    if (!tracing) {
+        return;
+    }
+    
+    // Print register status for debugging
+    std::cout << "PC=" << std::hex << pc 
+              << " A=" << a 
+              << " B=" << b 
+              << " C=" << c 
+              << " SP=" << sp 
+              << " DP=" << dp 
+              << " FLAGS=" << flags << std::dec 
+              << std::endl;
+}
+
+void CPU::updateFlags(Word result, Word a, Word b, AluOp op) {
+    // Set Zero flag
+    setFlag(static_cast<FlagBits>(FLAG_ZERO_BIT), result == 0);
+    
+    // Set Negative flag
+    setFlag(static_cast<FlagBits>(FLAG_NEGATIVE_BIT), (result & 0x8000) != 0);
+    
+    // Set Carry flag based on operation type
+    if (op == ALU_ADD || op == ALU_ADC) {
+        // Carry occurs when result is smaller than either operand
+        setFlag(static_cast<FlagBits>(FLAG_CARRY_BIT), result < a || result < b);
+    } else if (op == ALU_SUB || op == ALU_SBC) {
+        // Borrow (inverse of carry) occurs when a < b
+        setFlag(static_cast<FlagBits>(FLAG_CARRY_BIT), a >= b);
+    }
+    
+    // Set Overflow flag
+    bool aSign = (a & 0x8000) != 0;
+    bool bSign = (b & 0x8000) != 0;
+    bool resultSign = (result & 0x8000) != 0;
+    
+    if (op == ALU_ADD || op == ALU_ADC) {
+        // Overflow occurs when operands have same sign but result has different sign
+        setFlag(static_cast<FlagBits>(FLAG_OVERFLOW_BIT), (aSign == bSign) && (aSign != resultSign));
+    } else if (op == ALU_SUB || op == ALU_SBC) {
+        // Overflow occurs when a and b have different signs and result has same sign as b
+        setFlag(static_cast<FlagBits>(FLAG_OVERFLOW_BIT), (aSign != bSign) && (bSign == resultSign));
+    }
+}
+
+Word CPU::getBusSource(uint8_t busSource) {
+    switch(busSource) {
+        case 0:
+            return pc;
+        case 1:
+            return a;
+        case 2:
+            return b;
+        case 3:
+            return c;
+        case 4:
+            return sp;
+        case 5:
+            return dp;
+        default:
+            return 0;
+    }
+}
+
+void CPU::setDestination(uint8_t dest, Word value) {
+    switch(dest) {
+        case 0:
+            pc = value;
+            break;
+        case 1:
+            a = value;
+            break;
+        case 2:
+            b = value;
+            break;
+        case 3:
+            c = value;
+            break;
+        case 4:
+            sp = value;
+            break;
+        case 5:
+            dp = value;
+            break;
+        // Additional cases as needed
+    }
+}
+
+Word CPU::executeAluOperation(AluOp op, Word a, Word b) {
+    Word result = 0;
+    
+    switch (op) {
+        case ALU_ADD:
+            result = a + b;
+            break;
+        case ALU_SUB:
+            result = a - b;
+            break;
+        case ALU_AND:
+            result = a & b;
+            break;
+        case ALU_OR:
+            result = a | b;
+            break;
+        case ALU_XOR:
+            result = a ^ b;
+            break;
+        case ALU_NOT:
+            result = ~a;  // Ignore b for NOT operation
+            break;
+        case ALU_SHL:
+            result = a << 1;
+            break;
+        case ALU_SHR:
+            result = a >> 1;
+            break;
+        case ALU_ASR:
+            // Arithmetic shift right (preserves sign bit)
+            if (a & 0x8000) {
+                result = (a >> 1) | 0x8000;
+            } else {
+                result = a >> 1;
+            }
+            break;
+        case ALU_ADC:
+            // Add with carry
+            result = a + b + (getFlag(static_cast<FlagBits>(FLAG_CARRY_BIT)) ? 1 : 0);
+            break;
+        case ALU_SBC:
+            // Subtract with carry
+            result = a - b - (getFlag(static_cast<FlagBits>(FLAG_CARRY_BIT)) ? 0 : 1);
+            break;
+        default:
+            // For extended ALU operations
+            return executeExtendedALU(static_cast<uint8_t>(op), a, b);
+    }
+    
+    return result;
+}
+
+Word CPU::executeExtendedALU(uint8_t aluOp, Word busL, Word busR) {
+    // Extended ALU operations (beyond the basic set)
+    switch (aluOp) {
+        case 0x10: // Variable left shift
+            return busL << (busR & 0xF);
+        case 0x11: // Variable right shift
+            return busL >> (busR & 0xF);
+        case 0x12: // Rotate left
+            return (busL << 1) | ((busL & 0x8000) ? 1 : 0);
+        case 0x13: // Rotate right
+            return (busL >> 1) | ((busL & 0x0001) ? 0x8000 : 0);
+        // Add more extended operations as needed
+        default:
+            return busL; // Default - pass through
+    }
+}
+
+bool CPU::evaluateCondition(uint8_t condition) {
+    // Evaluate condition codes
+    switch (condition) {
+        case 0: // Always true
+            return true;
+        case 1: // Zero
+            return (flags & FLAG_ZERO_BIT) != 0;
+        case 2: // Not zero
+            return (flags & FLAG_ZERO_BIT) == 0;
+        case 3: // Negative
+            return (flags & FLAG_NEGATIVE_BIT) != 0;
+        case 4: // Not negative
+            return (flags & FLAG_NEGATIVE_BIT) == 0;
+        case 5: // Carry
+            return (flags & FLAG_CARRY_BIT) != 0;
+        case 6: // No carry
+            return (flags & FLAG_CARRY_BIT) == 0;
+        case 7: // Overflow
+            return (flags & FLAG_OVERFLOW_BIT) != 0;
+        case 8: // No overflow
+            return (flags & FLAG_OVERFLOW_BIT) == 0;
+        // Additional conditions
+        default:
+            return false;
+    }
+}
+
+void CPU::executeSpecialOp(uint8_t op) {
+    // Execute special operations
+    switch (op) {
+        case 0: // No operation
+            break;
+        
+        case 1: // Handle syscall
+            if (handleSyscall()) {
+                // Syscall was handled
+            } else {
+                // Syscall trap
+                handleInterrupt(interruptVectors[INTERRUPT_SYSCALL]);
+            }
+            break;
+        
+        case 2: // CPU halt
+            halt();
+            std::cout << "CPU: Halted via special op" << std::endl;
+            break;
+        
+        case 3: // Breakpoint
+            if (debugCallback) {
+                debugCallback(pc, getIR());
+            }
+            // Generate breakpoint trap
+            handleInterrupt(interruptVectors[INTERRUPT_TRAP]);
+            break;
+        
+        case 4: // Overflow trap
+            // Check overflow flag
+            if (getFlag(static_cast<FlagBits>(FLAG_OVERFLOW_BIT))) {
+                handleInterrupt(interruptVectors[INTERRUPT_TRAP]);
+            }
+            break;
+        
+        case 7: // Initialize microinstruction (used during fetch)
+            // Reset for new instruction
+            microcodeAddress = 0;
+            break;
+        
+        default:
+            std::cerr << "CPU: Unknown special operation: " << static_cast<int>(op) << std::endl;
+    }
+}
+
+Word CPU::getRegister(RegisterIndices index) const {
+    return registers[static_cast<int>(index)];
+}
+
+void CPU::setRegister(RegisterIndices index, Word value) {
+    registers[static_cast<int>(index)] = value;
+}
+
+bool CPU::executeMicroinstruction(const MicroInstruction& microInst, Memory& memory) {
+    // This is a simplified version - you'll need to implement the full version
+    // based on your MicroInstruction definition and microcode format
+    
+    // Extract fields from the microinstruction
+    // (This is a placeholder - actual implementation depends on microcode format)
+    uint8_t aluOp = (microInst >> 8) & 0x0F;
+    uint8_t destReg = (microInst >> 4) & 0x0F;
+    uint8_t sourceReg = microInst & 0x0F;
+    bool endOfInstruction = (microInst & 0x8000) != 0;
+    
+    // Fetch operands from registers
+    Word sourceValue = getBusSource(sourceReg);
+    Word result = executeALU(aluOp, a, sourceValue);
+    
+    // Store result
+    setDestination(destReg, result);
+    
+    // Update microcode address for next cycle
+    microcodeAddress++;
+    
+    // Return true if this is the end of the instruction
+    return endOfInstruction;
+}
+
+std::string CPU::getLastError() const {
+    return lastError;
+}
+
+bool CPU::validateAddress(Address address) {
+    // Basic bounds checking
+    if (address >= 0x10000) { // 64K address space
+        lastError = "Address out of bounds: 0x" + std::to_string(address);
+        return false;
+    }
+    
+    // Additional validation logic
+    return true;
+}
+
+void CPU::setMemoryProtection(Address start, Address end, bool readOnly) {
+    MemoryProtectionRange range;
+    range.start = start;
+    range.end = end;
+    range.readOnly = readOnly;
+    
+    memoryProtectionRanges.push_back(range);
+    
+    std::cout << "CPU: Memory protection set for range 0x" << std::hex << start 
+              << "-0x" << end << (readOnly ? " (read-only)" : "") << std::dec 
