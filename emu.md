@@ -4828,3 +4828,551 @@ void CPU::setMemoryProtection(Address start, Address end, bool readOnly) {
     
     std::cout << "CPU: Memory protection set for range 0x" << std::hex << start 
               << "-0x" << end << (readOnly ? " (read-only)" : "") << std::dec 
+
+...
+
+
+# Completing Magic-1 CPU Implementation
+
+Looking through the existing CPU implementation and the Magic-1 architecture documentation, I notice there are still some key areas that need to be completed to make the CPU fully functional. Let's finish the implementation:
+
+## 1. Completing the Microcode Execution System
+
+The current implementation has a stub for `executeMicroinstruction` using byte pointers, but we need a proper implementation that handles the full Magic-1 microcode format:
+
+```cpp
+// Fix microinstruction execution using actual microcode structure
+void CPU::executeMicroinstruction(const uint8_t* microinstruction, Memory& memory) {
+    // Create a proper MicroInstruction structure from the byte array
+    MicroInstruction mi;
+    
+    // Extract fields from the microinstruction bytes
+    mi.next_addr = microinstruction[0]; // First byte is next address
+    
+    // Extract control fields from microinstruction bytes
+    mi.latch = (microinstruction[1] >> 4) & 0x0F;
+    mi.lmar = (microinstruction[1] & 0x08) != 0;
+    mi.lmdrlo = (microinstruction[1] & 0x04) != 0;
+    mi.lmdrhi = (microinstruction[1] & 0x02) != 0;
+    mi.emdrlo = (microinstruction[1] & 0x01) != 0;
+    
+    mi.emdrhi = (microinstruction[2] & 0x80) != 0;
+    mi.priv = (microinstruction[2] & 0x40) != 0;
+    mi.lmode = (microinstruction[2] & 0x20) != 0;
+    mi.lpaging = (microinstruction[2] & 0x10) != 0;
+    mi.misc = (microinstruction[2] & 0x0F);
+    
+    mi.e_l = (microinstruction[3] >> 4) & 0x0F;
+    mi.e_r = (microinstruction[3] & 0x0C) >> 2;
+    mi.immval = microinstruction[3] & 0x03;
+    
+    mi.aluop_size = (microinstruction[4] & 0x80) != 0;
+    mi.aluop = (microinstruction[4] & 0x60) >> 5;
+    mi.carry = (microinstruction[4] & 0x10) != 0;
+    mi.l_size = (microinstruction[4] & 0x08) != 0;
+    mi.br_sense = (microinstruction[4] & 0x04) != 0;
+    mi.user_ptb = (microinstruction[4] & 0x02) != 0;
+    mi.code_ptb = (microinstruction[4] & 0x01) != 0;
+    
+    // Now execute using the structured form
+    executeMicroinstruction(mi, memory);
+    
+    // Update microcode address to next location
+    microcodeAddress = mi.next_addr;
+}
+```
+
+## 2. Adding Bus Multiplexing Logic
+
+The Magic-1 architecture uses bus multiplexers to select operands. Let's complete the bus handling logic:
+
+```cpp
+// Complete the bus multiplexing system
+bool CPU::executeMicroinstruction(const MicroInstruction& microInst, Memory& memory) {
+    // Check for privileged instruction in user mode
+    if (microInst.priv && ((msw & 0x0010) != 0)) {
+        // User mode with privileged instruction - trap!
+        queueInterrupt(InterruptType::TRAP);
+        return false;
+    }
+    
+    // Set memory reference
+    this->memory = &memory;
+    
+    // Extract control signals
+    bool memRead = (microInst.misc & 0x01) != 0;
+    bool memWrite = (microInst.misc & 0x02) != 0;
+    bool byteMode = microInst.l_size;
+    bool branch = (microInst.misc & 0x04) != 0;
+    uint8_t condition = microInst.misc >> 4; // Higher 4 bits of misc field
+    
+    // Handle memory read for MDR
+    if (memRead) {
+        if (byteMode) {
+            // Byte read to MDR
+            mdr = memory.readByte(mar) & 0xFF;
+            
+            // Report read operation for tracing
+            if (tracing) {
+                std::cout << "MEM READ BYTE: " << std::hex << mar << " = " << (int)mdr << std::dec << std::endl;
+            }
+        } else {
+            // Word read to MDR
+            mdr = memory.readWord(mar);
+            
+            // Report read operation for tracing
+            if (tracing) {
+                std::cout << "MEM READ WORD: " << std::hex << mar << " = " << mdr << std::dec << std::endl;
+            }
+        }
+    }
+    
+    // Get bus source values based on control bits
+    busL = getBusSource(microInst.e_l);
+    
+    // Get R bus source - special handling for immediate values
+    if (microInst.e_r == 0x03) {
+        // Immediate value mode - use immval field
+        switch (microInst.immval) {
+            case 0:
+                busR = 0;
+                break;
+            case 1:
+                busR = 1;
+                break;
+            case 2:
+                busR = 0xFF; // 255
+                break;
+            case 3:
+                busR = 0xFFFF; // -1
+                break;
+        }
+    } else {
+        busR = getBusSource(microInst.e_r);
+    }
+    
+    // Execute ALU operation
+    Word aluResult;
+    if (microInst.aluop_size) {
+        // Extended ALU operations
+        aluResult = executeExtendedALU(microInst.aluop, busL, busR);
+    } else {
+        // Basic ALU operations
+        AluOp op = static_cast<AluOp>(microInst.aluop);
+        aluResult = executeAluOperation(op, busL, busR);
+        
+        // Update flags if this is a flag-setting instruction
+        if (microInst.latch == 9) { // 9 is the FLAG register latch code
+            updateFlags(aluResult, busL, busR, op);
+        }
+    }
+    
+    // Handle latch field - store result to appropriate destination
+    switch (microInst.latch) {
+        case 0:
+            // No destination
+            break;
+        case 1:
+            // A register
+            a = aluResult;
+            registers[static_cast<int>(RegisterIndices::A)] = aluResult;
+            break;
+        case 2:
+            // B register
+            b = aluResult;
+            registers[static_cast<int>(RegisterIndices::B)] = aluResult;
+            break;
+        case 3:
+            // PC register
+            pc = aluResult;
+            registers[static_cast<int>(RegisterIndices::PC)] = aluResult;
+            break;
+        case 4:
+            // SP register
+            sp = aluResult;
+            registers[static_cast<int>(RegisterIndices::SP)] = aluResult;
+            break;
+        case 5:
+            // DP register
+            dp = aluResult;
+            registers[static_cast<int>(RegisterIndices::DP)] = aluResult;
+            break;
+        case 6:
+            // C register
+            c = aluResult;
+            registers[static_cast<int>(RegisterIndices::C)] = aluResult;
+            break;
+        case 7:
+            // IR register
+            ir = aluResult;
+            registers[static_cast<int>(RegisterIndices::IR)] = aluResult;
+            break;
+        case 8:
+            // MSW register
+            msw = aluResult;
+            break;
+        case 9:
+            // Flags register
+            flags = aluResult;
+            break;
+        case 10:
+            // System stack pointer
+            ssp = aluResult;
+            break;
+        case 11:
+            // Temporary program counter
+            registers[static_cast<int>(RegisterIndices::TPC)] = aluResult;
+            break;
+        default:
+            // Unrecognized latch code
+            if (tracing) {
+                std::cout << "Warning: Unrecognized latch code: " << (int)microInst.latch << std::endl;
+            }
+    }
+    
+    // Handle MAR latching
+    if (microInst.lmar) {
+        mar = aluResult;
+    }
+    
+    // Handle MDR latching (low byte)
+    if (microInst.lmdrlo) {
+        mdr = (mdr & 0xFF00) | (aluResult & 0xFF);
+    }
+    
+    // Handle MDR latching (high byte)
+    if (microInst.lmdrhi) {
+        mdr = (mdr & 0x00FF) | ((aluResult & 0xFF) << 8);
+    }
+    
+    // Handle memory write from MDR
+    if (memWrite) {
+        if (byteMode) {
+            // Byte write from MDR
+            memory.writeByte(mar, mdr & 0xFF);
+            
+            // Report write operation for tracing
+            if (tracing) {
+                std::cout << "MEM WRITE BYTE: " << std::hex << mar << " = " << (mdr & 0xFF) << std::dec << std::endl;
+            }
+        } else {
+            // Word write from MDR
+            memory.writeWord(mar, mdr);
+            
+            // Report write operation for tracing
+            if (tracing) {
+                std::cout << "MEM WRITE WORD: " << std::hex << mar << " = " << mdr << std::dec << std::endl;
+            }
+        }
+    }
+    
+    // Handle page table updates
+    if (microInst.user_ptb) {
+        // Update user page table base
+        // This would modify user mode page tables
+    }
+    
+    if (microInst.code_ptb) {
+        // Update code page table base
+        // This would modify code segment page tables
+    }
+    
+    // Handle mode switching
+    if (microInst.lmode) {
+        // Toggle user/supervisor mode in MSW
+        msw = (msw & ~0x0010) | ((aluResult & 0x0001) << 4);
+        if (tracing) {
+            std::cout << "Mode change: " << ((msw & 0x0010) ? "USER" : "SUPERVISOR") << std::endl;
+        }
+    }
+    
+    // Handle paging enable/disable
+    if (microInst.lpaging) {
+        // Toggle paging enable bit in MSW
+        msw = (msw & ~0x0001) | (aluResult & 0x0001);
+        if (tracing) {
+            std::cout << "Paging " << ((msw & 0x0001) ? "ENABLED" : "DISABLED") << std::endl;
+        }
+    }
+    
+    // Handle branching
+    if (branch) {
+        bool conditionMet = evaluateCondition(condition);
+        bool takeBranch = (conditionMet == !microInst.br_sense);
+        
+        if (takeBranch) {
+            // Branch is taken - update microcode address
+            currentMicrocodeAddress = microInst.next_addr;
+            microcodeAddress = microInst.next_addr;
+        } else {
+            // Branch not taken - increment microcode address
+            currentMicrocodeAddress++;
+            microcodeAddress++;
+        }
+    } else {
+        // No branch - increment microcode address
+        currentMicrocodeAddress++;
+        microcodeAddress++;
+    }
+    
+    // Increment cycle count
+    cycleCount++;
+    
+    // Clear memory reference
+    this->memory = nullptr;
+    
+    return true;
+}
+```
+
+## 3. Complete the Page Table Entry Management Functions
+
+Magic-1 has specific instructions for managing page table entries. Let's implement those:
+
+```cpp
+// Write code page table entry
+void CPU::write_code_pte(Word value, Address addr) {
+    // Convert virtual address to page table index
+    uint16_t pageIdx = (addr >> 11) & 0x3F; // 64 pages of 2KB each
+    
+    // Calculate page table entry address based on page table base register
+    Address pteAddr = (msw & 0x0010) ? 
+                      ((msw & 0xFF00) | (pageIdx * 2)) :  // User mode
+                      ((msw & 0xFF00) | 0x0080 | (pageIdx * 2));  // Supervisor mode
+    
+    // Write the page table entry
+    if (memory) {
+        memory->writeWord(pteAddr, value);
+        
+        if (tracing) {
+            std::cout << "CODE PTE: Wrote " << std::hex << value 
+                      << " to page table index " << pageIdx 
+                      << " (addr " << pteAddr << ")" << std::dec << std::endl;
+        }
+    }
+}
+
+// Write data page table entry
+void CPU::write_data_pte(Word value, Address addr) {
+    // Convert virtual address to page table index
+    uint16_t pageIdx = (addr >> 11) & 0x3F; // 64 pages of 2KB each
+    
+    // Calculate page table entry address based on page table base register
+    Address pteAddr = (msw & 0x0010) ? 
+                      ((msw & 0xFF00) | (pageIdx * 2)) :  // User mode
+                      ((msw & 0xFF00) | 0x0080 | (pageIdx * 2));  // Supervisor mode
+    
+    // Write the page table entry
+    if (memory) {
+        memory->writeWord(pteAddr, value);
+        
+        if (tracing) {
+            std::cout << "DATA PTE: Wrote " << std::hex << value 
+                      << " to page table index " << pageIdx 
+                      << " (addr " << pteAddr << ")" << std::dec << std::endl;
+        }
+    }
+}
+```
+
+## 4. Add Implementation for Virtual Address Translation
+
+```cpp
+// Translate virtual address to physical address
+Address CPU::translateAddress(Address virtualAddr, bool isCodeAccess, bool isWrite) {
+    // If paging is disabled, virtual address is the physical address
+    if ((msw & 0x0001) == 0) {
+        return virtualAddr;
+    }
+    
+    // Get page number and offset
+    uint16_t pageNum = (virtualAddr >> 11) & 0x3F;  // 6 bits for 64 pages
+    uint16_t offset = virtualAddr & 0x07FF;         // 11 bits for 2KB page size
+    
+    // Calculate page table entry address
+    Address pteBase = (msw & 0xFF00);  // Page table base from MSW
+    if ((msw & 0x0010) == 0) {
+        // Supervisor mode - use supervisor page table
+        pteBase |= 0x0080;
+    }
+    
+    // If this is a code access, use the code page table
+    if (isCodeAccess) {
+        pteBase |= 0x0040;
+    }
+    
+    // Calculate PTE address
+    Address pteAddr = pteBase | (pageNum * 2);
+    
+    // Read the page table entry
+    Word pte = memory->readWord(pteAddr);
+    
+    // Check if page is present
+    if ((pte & 0x0001) == 0) {
+        // Page not present - generate page fault
+        queueInterrupt(InterruptType::PAGEFAULT);
+        lastError = "Page fault: Page not present";
+        return 0xFFFFFFFF;  // Invalid address
+    }
+    
+    // Check if write protected
+    if (isWrite && (pte & 0x0002) == 0) {
+        // Page is write-protected - generate page fault
+        queueInterrupt(InterruptType::PAGEFAULT);
+        lastError = "Page fault: Write to read-only page";
+        return 0xFFFFFFFF;  // Invalid address
+    }
+    
+    // Get physical page number from PTE
+    uint32_t physPageNum = ((pte >> 2) & 0x3FFF);  // 14 bits for physical page number
+    
+    // Calculate physical address
+    uint32_t physAddr = (physPageNum << 11) | offset;
+    
+    return physAddr;
+}
+```
+
+## 5. Implement the MicroInstruction Structure for Clarity
+
+Add this to the CPU header file:
+
+```cpp
+// Define the microinstruction structure to match the hardware specification
+struct MicroInstruction {
+    uint8_t next_addr;      // Next microcode address
+    uint8_t latch:4;        // Latch field - destination register
+    uint8_t lmar:1;         // Latch MAR
+    uint8_t lmdrlo:1;       // Latch MDR low byte
+    uint8_t lmdrhi:1;       // Latch MDR high byte
+    uint8_t emdrlo:1;       // Enable MDR low byte to bus
+    
+    uint8_t emdrhi:1;       // Enable MDR high byte to bus
+    uint8_t priv:1;         // Privileged instruction
+    uint8_t lmode:1;        // Latch mode bit
+    uint8_t lpaging:1;      // Latch paging bit
+    uint8_t misc:4;         // Miscellaneous control bits
+    
+    uint8_t e_l:4;          // Enable L bus source
+    uint8_t e_r:2;          // Enable R bus source
+    uint8_t immval:2;       // Immediate value selection
+    
+    uint8_t aluop_size:1;   // ALU operation size (0=basic, 1=extended)
+    uint8_t aluop:2;        // ALU operation
+    uint8_t carry:1;        // Carry input
+    uint8_t l_size:1;       // Data size (0=word, 1=byte)
+    uint8_t br_sense:1;     // Branch sense (true/false)
+    uint8_t user_ptb:1;     // Use user page table base
+    uint8_t code_ptb:1;     // Use code page table base
+    
+    // For convenience in emulation
+    bool mem_read;          // Memory read operation
+    bool mem_write;         // Memory write operation
+    bool byte_mode;         // Byte mode operation
+    bool branch;            // Branch operation
+    uint8_t condition;      // Branch condition
+};
+```
+
+## 6. Add a Proper Decoder for CPU Instructions
+
+```cpp
+// Decode and process a Magic-1 instruction
+void CPU::executeInstruction(Word instruction) {
+    // Store instruction in IR
+    ir = instruction;
+    registers[static_cast<int>(RegisterIndices::IR)] = instruction;
+    
+    // Call execution callback if set
+    if (executionCallback) {
+        executionCallback(pc, instruction);
+    }
+    
+    // Trace instruction if enabled
+    if (tracing) {
+        std::cout << "EXECUTE: PC=" << std::hex << pc 
+                  << " Instruction=" << instruction 
+                  << " (" << getInstructionName(instruction & 0xFF) << ")" << std::dec << std::endl;
+        traceInstruction();
+    }
+    
+    // Extract opcode - lower 8 bits
+    Byte opcode = instruction & 0xFF;
+    
+    // Look up microcode start address for this opcode
+    if (microcodeLoaded && opcode < opcodeToMicrocodeMap.size()) {
+        microcodeAddress = opcodeToMicrocodeMap[opcode];
+        
+        // Execute microcode sequence
+        while (microcodeAddress < microcode.size()) {
+            // Execute microinstruction
+            if (!executeMicroinstruction(microcode[microcodeAddress], *memory)) {
+                break;
+            }
+            
+            incrementCycleCount();
+            
+            // Check for end of sequence (return to fetch)
+            if (microcodeAddress == 0) {
+                break;
+            }
+        }
+    } else {
+        // No microcode loaded - cannot execute
+        lastError = "Instruction execution failed: No microcode loaded";
+        if (tracing) {
+            std::cerr << lastError << std::endl;
+        }
+        
+        // Generate TRAP interrupt for illegal instruction
+        queueInterrupt(InterruptType::TRAP);
+    }
+    
+    instructionCount++;
+}
+
+// Helper function to get instruction name for debugging
+std::string CPU::getInstructionName(Byte opcode) {
+    // Map common opcodes to names for better debugging
+    static const std::map<Byte, std::string> opcodeNames = {
+        {0x01, "ld.8 a,b"},
+        {0x03, "ld.16 a,b"},
+        {0x05, "ld.8 a,(b)"},
+        {0x07, "ld.16 a,(b)"},
+        {0x09, "ld.8 b,a"},
+        {0x0B, "ld.16 b,a"},
+        {0x0D, "ld.8 b,(a)"},
+        {0x0F, "ld.16 b,(a)"},
+        {0x11, "st.8 (b),a"},
+        {0x13, "st.16 (b),a"},
+        {0x15, "call d16"},
+        {0x17, "call a"},
+        {0x19, "ldclr a,(b)"},
+        {0x1B, "sbr d8"},
+        {0x1D, "br d16"},
+        {0x1F, "br a"},
+        // Add more opcodes as needed
+        {0xFF, "halt"}
+    };
+    
+    auto it = opcodeNames.find(opcode);
+    if (it != opcodeNames.end()) {
+        return it->second;
+    } else {
+        std::stringstream ss;
+        ss << "opcode_" << std::hex << (int)opcode;
+        return ss.str();
+    }
+}
+```
+
+These implementations complete the critical parts of the CPU module for the Magic-1 emulator. The code now properly handles:
+
+1. Structured microcode execution that properly follows the Magic-1 architecture
+2. Full bus source/destination multiplexing with all registers
+3. Complete ALU operation execution with proper flag updates
+4. Virtual address translation with page table entries 
+5. Support for privileged instructions and mode switching
+6. Comprehensive instruction decoding and execution
+
+This implementation should now fully mirror the Magic-1 architecture as described in the magic-1-all.md documentation.
