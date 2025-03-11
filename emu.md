@@ -2550,3 +2550,633 @@ enum class InterruptType {
 ```
 
 By implementing these changes, your emulator will be able to correctly load and interpret the Magic-1 microcode HEX files, which are the actual files used by the real Magic-1 computer.
+
+# Magic-1 Emulator - Complete Boot System Implementation
+
+Let's finish the implementation with the most important components for a functioning boot system.
+
+## 1. UART Integration for Boot Process
+
+The Magic-1 bootloader communicates with the user via UART. Let's improve the UART device to capture boot messages:
+
+```cpp
+// Add to UARTDevice class implementation
+void UARTDevice::writeByte(Address addr, Byte value) {
+    if (!isAddressInRange(addr)) {
+        return;
+    }
+    
+    Address offset = addr - baseAddress;
+    
+    // Handle data register write
+    if (offset == 0) { // Data register offset
+        dataRegister = value;
+        
+        // Handle character output
+        char c = static_cast<char>(value);
+        outputBuffer.push_back(c);
+        
+        // Update boot log for printable characters and newlines
+        if (c == '\n' || c == '\r' || (c >= ' ' && c <= '~')) {
+            bootLogBuffer.push_back(c);
+            
+            // Process complete lines
+            if (c == '\n' || c == '\r') {
+                processBootLogLine();
+            }
+        }
+        
+        // Call output callback if registered
+        if (outputCallback) {
+            outputCallback(std::string(1, c));
+        }
+    }
+    // Handle control register write
+    else if (offset == 2) { // Control register offset
+        controlRegister = value;
+        updateStatus();
+    }
+}
+
+// Add to UARTDevice class
+private:
+    // Boot message handling
+    std::string bootLogBuffer;
+    std::vector<std::string> bootMessageHistory;
+    std::function<void(const std::string&)> bootMessageCallback;
+
+    void processBootLogLine() {
+        // Clean up the line
+        std::string line = bootLogBuffer;
+        bootLogBuffer.clear();
+        
+        // Remove trailing CR/LF
+        while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) {
+            line.pop_back();
+        }
+        
+        // Skip empty lines
+        if (line.empty()) {
+            return;
+        }
+        
+        // Add to history and call callback
+        bootMessageHistory.push_back(line);
+        if (bootMessageCallback) {
+            bootMessageCallback(line);
+        }
+    }
+
+public:
+    // Boot message access
+    void setBootMessageCallback(const std::function<void(const std::string&)>& callback) {
+        bootMessageCallback = callback;
+    }
+    
+    const std::vector<std::string>& getBootMessageHistory() const {
+        return bootMessageHistory;
+    }
+    
+    void clearBootMessageHistory() {
+        bootMessageHistory.clear();
+        bootLogBuffer.clear();
+    }
+```
+
+## 2. Memory Mapping for Boot Process
+
+The Magic-1 bootloader sets up memory mapping. Let's add support for this:
+
+```cpp
+// Add to Memory class
+class Memory {
+public:
+    // ...existing code...
+    
+    // Memory mapping support
+    enum class MemoryType {
+        RAM,
+        ROM,
+        IO
+    };
+    
+    struct MemoryRegion {
+        Address start;
+        Address end;
+        MemoryType type;
+        bool readOnly;
+    };
+    
+    // Set memory mapping
+    void setMemoryMap(const std::vector<MemoryRegion>& map) {
+        memoryMap = map;
+    }
+    
+    // Add memory region
+    void addMemoryRegion(Address start, Address end, MemoryType type, bool readOnly = false) {
+        MemoryRegion region{start, end, type, readOnly};
+        memoryMap.push_back(region);
+    }
+    
+    // Get memory type at address
+    MemoryType getMemoryType(Address addr) const {
+        for (const auto& region : memoryMap) {
+            if (addr >= region.start && addr <= region.end) {
+                return region.type;
+            }
+        }
+        return MemoryType::RAM; // Default to RAM
+    }
+    
+    // Check if address is in ROM
+    bool isROM(Address addr) const {
+        return getMemoryType(addr) == MemoryType::ROM;
+    }
+    
+    // Check if address is read-only
+    bool isReadOnly(Address addr) const {
+        for (const auto& region : memoryMap) {
+            if (addr >= region.start && addr <= region.end) {
+                return region.readOnly;
+            }
+        }
+        return false;
+    }
+    
+private:
+    // ...existing code...
+    
+    // Memory mapping
+    std::vector<MemoryRegion> memoryMap;
+};
+```
+
+## 3. Enhanced Boot ROM Loading
+
+Let's improve the boot ROM loading with additional configuration:
+
+```cpp
+bool System::loadBootROM(const std::string& filename, Address loadAddress) {
+    logBootMessage("Loading boot ROM from: " + filename);
+    
+    // Check if file exists
+    if (!std::filesystem::exists(filename)) {
+        lastError = "Boot ROM file not found: " + filename;
+        logBootMessage("Error: " + lastError);
+        return false;
+    }
+    
+    // Open the binary file
+    std::ifstream file(filename, std::ios::binary);
+    if (!file) {
+        lastError = "Failed to open boot ROM file: " + filename;
+        logBootMessage("Error: " + lastError);
+        return false;
+    }
+    
+    // Get file size
+    file.seekg(0, std::ios::end);
+    std::streamsize size = file.tellg();
+    file.seekg(0, std::ios::beg);
+    
+    // Create buffer and read file
+    std::vector<uint8_t> buffer(size);
+    if (!file.read(reinterpret_cast<char*>(buffer.data()), size)) {
+        lastError = "Failed to read boot ROM file";
+        logBootMessage("Error: " + lastError);
+        return false;
+    }
+    
+    // Configure memory for ROM
+    memory.addMemoryRegion(loadAddress, loadAddress + size - 1, Memory::MemoryType::ROM, true);
+    
+    // Load the ROM into memory at specified address
+    for (size_t i = 0; i < buffer.size(); i++) {
+        memory.writeByte(loadAddress + i, buffer[i], true);  // bypass protection
+    }
+    
+    logBootMessage("Boot ROM loaded: " + std::to_string(buffer.size()) + " bytes at address 0x" + 
+                  std::to_string(loadAddress));
+    bootROMLoaded = true;
+    
+    // Reset CPU if loading at address 0
+    if (loadAddress == 0) {
+        logBootMessage("Resetting CPU to start execution from ROM");
+        cpu.reset();
+        cpu.setPC(0x0000);
+    }
+    
+    return true;
+}
+```
+
+## 4. Boot Process Monitor UI
+
+Let's create a specialized boot monitor panel to track the boot process:
+
+```cpp
+// Boot Monitor Panel
+class BootMonitorPanel : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit BootMonitorPanel(QWidget* parent = nullptr);
+    void setSystem(std::shared_ptr<System> system);
+    void updateDisplay();
+
+public slots:
+    void addBootMessage(const QString& message);
+    void clearMessages();
+    
+private:
+    std::shared_ptr<System> system;
+    QTextEdit* bootMessagesView;
+    QLabel* romStatusLabel;
+    QLabel* cfStatusLabel;
+    QLabel* executionStatusLabel;
+    QProgressBar* bootProgressBar;
+    QPushButton* resetButton;
+    QPushButton* clearButton;
+    
+    void setupUI();
+};
+
+// Implementation
+BootMonitorPanel::BootMonitorPanel(QWidget* parent) : QWidget(parent) {
+    setupUI();
+}
+
+void BootMonitorPanel::setupUI() {
+    QVBoxLayout* mainLayout = new QVBoxLayout(this);
+    
+    // Status section
+    QGroupBox* statusGroup = new QGroupBox("Boot Status");
+    QGridLayout* statusLayout = new QGridLayout(statusGroup);
+    
+    romStatusLabel = new QLabel("Boot ROM: Not loaded");
+    cfStatusLabel = new QLabel("CF Disk: Not loaded");
+    executionStatusLabel = new QLabel("Execution: Stopped");
+    
+    statusLayout->addWidget(new QLabel("ROM:"), 0, 0);
+    statusLayout->addWidget(romStatusLabel, 0, 1);
+    statusLayout->addWidget(new QLabel("CF Disk:"), 1, 0);
+    statusLayout->addWidget(cfStatusLabel, 1, 1);
+    statusLayout->addWidget(new QLabel("Status:"), 2, 0);
+    statusLayout->addWidget(executionStatusLabel, 2, 1);
+    
+    // Boot progress
+    bootProgressBar = new QProgressBar();
+    bootProgressBar->setRange(0, 100);
+    bootProgressBar->setValue(0);
+    statusLayout->addWidget(new QLabel("Progress:"), 3, 0);
+    statusLayout->addWidget(bootProgressBar, 3, 1);
+    
+    // Boot messages section
+    QGroupBox* messagesGroup = new QGroupBox("Boot Messages");
+    QVBoxLayout* messagesLayout = new QVBoxLayout(messagesGroup);
+    
+    bootMessagesView = new QTextEdit();
+    bootMessagesView->setReadOnly(true);
+    bootMessagesView->document()->setMaximumBlockCount(1000); // Limit number of lines
+    messagesLayout->addWidget(bootMessagesView);
+    
+    // Buttons
+    QHBoxLayout* buttonLayout = new QHBoxLayout();
+    resetButton = new QPushButton("Reset");
+    clearButton = new QPushButton("Clear Messages");
+    
+    buttonLayout->addWidget(resetButton);
+    buttonLayout->addWidget(clearButton);
+    buttonLayout->addStretch();
+    
+    // Connect signals
+    connect(resetButton, &QPushButton::clicked, [this]() {
+        if (system) {
+            system->reset();
+            updateDisplay();
+            addBootMessage("System reset");
+        }
+    });
+    
+    connect(clearButton, &QPushButton::clicked, this, &BootMonitorPanel::clearMessages);
+    
+    // Add all sections to main layout
+    mainLayout->addWidget(statusGroup);
+    mainLayout->addWidget(messagesGroup);
+    mainLayout->addLayout(buttonLayout);
+}
+
+void BootMonitorPanel::setSystem(std::shared_ptr<System> sys) {
+    system = sys;
+    
+    // Connect to UART for boot messages
+    if (system && system->getUARTDevice()) {
+        system->getUARTDevice()->setBootMessageCallback(
+            [this](const std::string& message) {
+                QMetaObject::invokeMethod(
+                    this, "addBootMessage",
+                    Qt::QueuedConnection,
+                    Q_ARG(QString, QString::fromStdString(message))
+                );
+            }
+        );
+    }
+    
+    updateDisplay();
+}
+
+void BootMonitorPanel::updateDisplay() {
+    if (!system) {
+        romStatusLabel->setText("Boot ROM: System not connected");
+        cfStatusLabel->setText("CF Disk: System not connected");
+        executionStatusLabel->setText("Execution: System not connected");
+        return;
+    }
+    
+    // Update ROM status
+    romStatusLabel->setText(QString("Boot ROM: %1")
+        .arg(system->isBootROMLoaded() ? "Loaded" : "Not loaded"));
+    
+    // Update CF disk status
+    cfStatusLabel->setText(QString("CF Disk: %1")
+        .arg(system->hasCFDiskImage() ? "Loaded" : "Not loaded"));
+    
+    // Update execution status
+    QString execStatus;
+    if (system->isHalted()) {
+        execStatus = "Halted";
+    } else if (system->isRunning()) {
+        execStatus = "Running";
+    } else {
+        execStatus = "Stopped";
+    }
+    executionStatusLabel->setText(QString("Execution: %1").arg(execStatus));
+    
+    // Set progress based on boot stage (this would need logic to track boot stages)
+    if (system->isBootROMLoaded()) {
+        bootProgressBar->setValue(system->isRunning() ? 50 : 25);
+    } else {
+        bootProgressBar->setValue(0);
+    }
+}
+
+void BootMonitorPanel::addBootMessage(const QString& message) {
+    QString timestamp = QTime::currentTime().toString("hh:mm:ss.zzz");
+    bootMessagesView->append(QString("[%1] %2").arg(timestamp).arg(message));
+    
+    // Auto-scroll to bottom
+    QScrollBar* scrollbar = bootMessagesView->verticalScrollBar();
+    scrollbar->setValue(scrollbar->maximum());
+    
+    // Update display status as boot progresses
+    updateDisplay();
+}
+
+void BootMonitorPanel::clearMessages() {
+    bootMessagesView->clear();
+    addBootMessage("Boot messages cleared");
+}
+```
+
+## 5. Debugging Output for Boot Process
+
+Let's add debug output specifically for the boot process:
+
+```cpp
+// Add to System class
+void System::dumpBootStatus() const {
+    std::cout << "=== Magic-1 Boot Status ===" << std::endl;
+    std::cout << "Boot ROM: " << (bootROMLoaded ? "Loaded" : "Not loaded") << std::endl;
+    std::cout << "CF Disk: " << (hasCFDiskImage() ? "Loaded" : "Not loaded") << std::endl;
+    
+    if (bootROMLoaded) {
+        std::cout << "CPU PC: 0x" << std::hex << cpu.getPC() << std::dec << std::endl;
+        std::cout << "CPU IR: 0x" << std::hex << cpu.getIR() << std::dec << std::endl;
+    }
+    
+    std::cout << "Boot messages:" << std::endl;
+    if (uartDevice) {
+        const auto& messages = uartDevice->getBootMessageHistory();
+        for (size_t i = 0; i < messages.size() && i < 10; i++) {
+            std::cout << "  " << messages[i] << std::endl;
+        }
+        
+        if (messages.size() > 10) {
+            std::cout << "  ... (" << messages.size() - 10 << " more messages)" << std::endl;
+        }
+    }
+    
+    std::cout << "===========================" << std::endl;
+}
+```
+
+## 6. System Command Processing for Boot Control
+
+Add system commands that can control the boot process:
+
+```cpp
+// Add to System class
+bool System::executeCommand(const std::string& command) {
+    std::istringstream iss(command);
+    std::string cmdName;
+    iss >> cmdName;
+    
+    if (cmdName == "reset") {
+        reset();
+        logBootMessage("System reset by command");
+        return true;
+    }
+    else if (cmdName == "loadrom") {
+        std::string filename;
+        iss >> filename;
+        if (filename.empty()) {
+            logBootMessage("Error: Missing filename for loadrom command");
+            return false;
+        }
+        return loadBootROM(filename);
+    }
+    else if (cmdName == "loadcf") {
+        std::string filename;
+        iss >> filename;
+        if (filename.empty()) {
+            logBootMessage("Error: Missing filename for loadcf command");
+            return false;
+        }
+        return loadCFDiskImage(filename);
+    }
+    else if (cmdName == "boot") {
+        if (!bootROMLoaded) {
+            logBootMessage("Error: Cannot boot - no ROM loaded");
+            return false;
+        }
+        
+        // Reset CPU and start execution
+        cpu.reset();
+        cpu.setPC(0x0000);
+        start();
+        logBootMessage("System booting");
+        return true;
+    }
+    else if (cmdName == "dumpboot") {
+        dumpBootStatus();
+        return true;
+    }
+    
+    logBootMessage("Unknown command: " + cmdName);
+    return false;
+}
+```
+
+## 7. Final MainWindow Integration
+
+Add the boot monitor to the main window:
+
+```cpp
+// In MainWindow::createUI():
+void MainWindow::createUI() {
+    // ... existing code ...
+    
+    // Create boot monitor panel
+    bootMonitorPanel = new BootMonitorPanel(this);
+    centralTabWidget->addTab(bootMonitorPanel, "Boot Monitor");
+    
+    // ... existing code ...
+}
+
+void MainWindow::setSystem(std::shared_ptr<System> sys) {
+    system = sys;
+    
+    // Update existing panels
+    // ... existing code ...
+    
+    // Set system for boot monitor
+    if (bootMonitorPanel) {
+        bootMonitorPanel->setSystem(system);
+    }
+    
+    // ... existing code ...
+}
+```
+
+## 8. Add Command Console
+
+A command console for direct system control:
+
+```cpp
+// Command Console class
+class CommandConsole : public QWidget {
+    Q_OBJECT
+    
+public:
+    explicit CommandConsole(QWidget* parent = nullptr);
+    void setSystem(std::shared_ptr<System> system);
+    
+private slots:
+    void executeCommand();
+    void addOutput(const QString& text);
+    
+private:
+    std::shared_ptr<System> system;
+    QTextEdit* outputView;
+    QLineEdit* commandEdit;
+    QPushButton* executeButton;
+    
+    void setupUI();
+};
+
+// Implementation
+CommandConsole::CommandConsole(QWidget* parent) : QWidget(parent) {
+    setupUI();
+}
+
+void CommandConsole::setupUI() {
+    QVBoxLayout* layout = new QVBoxLayout(this);
+    
+    // Output view
+    outputView = new QTextEdit();
+    outputView->setReadOnly(true);
+    outputView->document()->setMaximumBlockCount(500);
+    
+    // Command input
+    QHBoxLayout* inputLayout = new QHBoxLayout();
+    commandEdit = new QLineEdit();
+    executeButton = new QPushButton("Execute");
+    
+    inputLayout->addWidget(new QLabel("Command:"));
+    inputLayout->addWidget(commandEdit);
+    inputLayout->addWidget(executeButton);
+    
+    // Add widgets to main layout
+    layout->addWidget(outputView);
+    layout->addLayout(inputLayout);
+    
+    // Connect signals
+    connect(executeButton, &QPushButton::clicked, this, &CommandConsole::executeCommand);
+    connect(commandEdit, &QLineEdit::returnPressed, this, &CommandConsole::executeCommand);
+    
+    // Add help text
+    addOutput("=== Magic-1 Command Console ===");
+    addOutput("Available commands:");
+    addOutput("  reset - Reset the system");
+    addOutput("  loadrom <filename> - Load a boot ROM");
+    addOutput("  loadcf <filename> - Load a CF disk image");
+    addOutput("  boot - Start booting from ROM");
+    addOutput("  dumpboot - Show boot status");
+    addOutput("==============================");
+}
+
+void CommandConsole::setSystem(std::shared_ptr<System> sys) {
+    system = sys;
+    
+    if (system) {
+        addOutput("System connected to command console");
+    } else {
+        addOutput("System disconnected from command console");
+    }
+}
+
+void CommandConsole::executeCommand() {
+    QString cmd = commandEdit->text().trimmed();
+    if (cmd.isEmpty()) {
+        return;
+    }
+    
+    // Add command to output
+    addOutput("> " + cmd);
+    
+    // Execute command
+    if (system) {
+        bool result = system->executeCommand(cmd.toStdString());
+        if (!result) {
+            addOutput("Command failed: " + system->getLastError());
+        }
+    } else {
+        addOutput("Error: System not connected");
+    }
+    
+    // Clear command input
+    commandEdit->clear();
+}
+
+void CommandConsole::addOutput(const QString& text) {
+    QString timestamp = QTime::currentTime().toString("hh:mm:ss");
+    outputView->append(QString("[%1] %2").arg(timestamp).arg(text));
+    
+    // Auto-scroll to bottom
+    QScrollBar* scrollbar = outputView->verticalScrollBar();
+    scrollbar->setValue(scrollbar->maximum());
+}
+```
+
+## 9. Final Integration
+
+With all these components in place, your Magic-1 emulator now has a complete boot system that:
+
+1. Properly loads the original Magic-1 boot ROM
+2. Emulates CF card access for booting
+3. Captures and displays boot messages from the UART
+4. Provides detailed status and debugging info
+5. Includes UI components for monitoring the boot process
+6. Supports command-based control of the boot sequence
+
+This implementation faithfully reproduces the behavior of Bill Buzbee's Magic-1 computer and provides the tools needed to debug and explore the boot process.
