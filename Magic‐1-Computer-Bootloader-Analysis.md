@@ -4210,3 +4210,908 @@ void schedule(void) {
     }
 }
 ````
+
+# Magic-1 Bootloader Technical Analysis - Part 36: Boot Progress Monitoring
+
+The boot progress monitoring system tracks and reports the status of the boot sequence, providing feedback through various output channels.
+
+## Boot Progress Manager
+
+### Core Progress Tracking Structures
+
+````c
+#define MAX_PROGRESS_STAGES 16
+#define MAX_STAGE_DESC 64
+
+typedef enum {
+    PROGRESS_NONE,
+    PROGRESS_STARTED,
+    PROGRESS_COMPLETED,
+    PROGRESS_FAILED,
+    PROGRESS_SKIPPED
+} progress_state_t;
+
+typedef struct {
+    char description[MAX_STAGE_DESC];
+    uint8_t percent;
+    uint32_t start_time;
+    uint32_t duration;
+    progress_state_t state;
+} boot_stage_t;
+````
+
+### Progress Manager Implementation
+
+````c
+static struct {
+    boot_stage_t stages[MAX_PROGRESS_STAGES];
+    uint8_t current_stage;
+    uint8_t total_stages;
+    uint32_t boot_start_time;
+    bool verbose_output;
+} progress_ctx;
+
+void init_boot_progress(void) {
+    memset(&progress_ctx, 0, sizeof(progress_ctx));
+    progress_ctx.boot_start_time = get_system_time();
+    
+    // Register default boot stages
+    register_boot_stage("Hardware Detection", 10);
+    register_boot_stage("Memory Initialization", 20);
+    register_boot_stage("Device Initialization", 40);
+    register_boot_stage("Boot Image Loading", 70);
+    register_boot_stage("System Startup", 100);
+}
+
+void update_boot_progress(uint8_t stage, progress_state_t state) {
+    if (stage >= progress_ctx.total_stages) {
+        return;
+    }
+    
+    boot_stage_t* current = &progress_ctx.stages[stage];
+    current->state = state;
+    
+    if (state == PROGRESS_STARTED) {
+        current->start_time = get_system_time();
+    } else if (state == PROGRESS_COMPLETED || state == PROGRESS_FAILED) {
+        current->duration = get_system_time() - current->start_time;
+    }
+    
+    display_progress();
+}
+````
+
+### Progress Display Implementation
+
+````c
+void display_progress(void) {
+    const char* state_chars = "-+*!S";  // None, Started, Completed, Failed, Skipped
+    
+    printf("\rBoot Progress: [");
+    
+    for (int i = 0; i < progress_ctx.total_stages; i++) {
+        printf("%c", state_chars[progress_ctx.stages[i].state]);
+    }
+    
+    printf("] %d%%", progress_ctx.stages[progress_ctx.current_stage].percent);
+    
+    if (progress_ctx.verbose_output) {
+        printf("\n%s: %s", 
+               progress_ctx.stages[progress_ctx.current_stage].description,
+               progress_ctx.stages[progress_ctx.current_stage].state == PROGRESS_FAILED ?
+               "FAILED" : "OK");
+    }
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 37: Hardware Abstraction Layer Extensions
+
+The HAL extensions provide additional hardware support and abstraction layers for specialized peripherals.
+
+## Extended HAL Components
+
+### DMA Controller Interface
+
+````c
+#define DMA_MAX_CHANNELS 4
+#define DMA_BUFFER_SIZE 2048
+
+typedef enum {
+    DMA_DIR_MEM_TO_MEM,
+    DMA_DIR_MEM_TO_DEV,
+    DMA_DIR_DEV_TO_MEM
+} dma_direction_t;
+
+struct dma_transfer {
+    void* src_addr;
+    void* dst_addr;
+    uint32_t size;
+    dma_direction_t direction;
+    void (*callback)(void* context);
+    void* context;
+};
+````
+
+### DMA Controller Implementation
+
+````c
+static struct {
+    struct dma_transfer active_transfers[DMA_MAX_CHANNELS];
+    uint8_t channel_mask;
+    uint32_t transfer_count;
+} dma_ctx;
+
+int hal_dma_start_transfer(uint8_t channel, struct dma_transfer* transfer) {
+    if (channel >= DMA_MAX_CHANNELS || (dma_ctx.channel_mask & (1 << channel))) {
+        return -1;
+    }
+    
+    // Configure DMA hardware registers
+    uint16_t control = DMA_ENABLE;
+    if (transfer->direction == DMA_DIR_MEM_TO_DEV) {
+        control |= DMA_MEM_TO_DEV;
+    } else if (transfer->direction == DMA_DIR_DEV_TO_MEM) {
+        control |= DMA_DEV_TO_MEM;
+    }
+    
+    outw(DMA_BASE + (channel * 8) + DMA_CONTROL, control);
+    outl(DMA_BASE + (channel * 8) + DMA_SRC_ADDR, (uint32_t)transfer->src_addr);
+    outl(DMA_BASE + (channel * 8) + DMA_DST_ADDR, (uint32_t)transfer->dst_addr);
+    outw(DMA_BASE + (channel * 8) + DMA_COUNT, transfer->size);
+    
+    // Store transfer info
+    memcpy(&dma_ctx.active_transfers[channel], transfer, sizeof(struct dma_transfer));
+    dma_ctx.channel_mask |= (1 << channel);
+    
+    return 0;
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 38: Runtime Service Implementation
+
+## Runtime Services Architecture
+
+The runtime services provide essential functions that can be called during boot and passed to the loaded operating system.
+
+### Core Runtime Service Interface
+
+````c
+#define MAX_SERVICES 16
+#define SERVICE_NAME_MAX 32
+
+typedef enum {
+    SVC_MEMORY,
+    SVC_CONSOLE,
+    SVC_STORAGE,
+    SVC_TIME,
+    SVC_CONFIG
+} service_type_t;
+
+typedef struct runtime_service {
+    char name[SERVICE_NAME_MAX];
+    service_type_t type;
+    uint32_t version;
+    void* interface;
+    bool (*init)(void);
+    void (*shutdown)(void);
+} runtime_service_t;
+````
+
+### Service Manager Implementation
+
+````c
+static struct {
+    runtime_service_t services[MAX_SERVICES];
+    uint8_t service_count;
+    bool initialized;
+} service_ctx;
+
+int register_runtime_service(runtime_service_t* service) {
+    if (service_ctx.service_count >= MAX_SERVICES) {
+        return -1;
+    }
+    
+    // Initialize service if needed
+    if (service->init && !service->init()) {
+        return -2;
+    }
+    
+    // Add to service registry
+    memcpy(&service_ctx.services[service_ctx.service_count],
+           service, sizeof(runtime_service_t));
+    service_ctx.service_count++;
+    
+    return 0;
+}
+
+void* get_service_interface(service_type_t type) {
+    for (int i = 0; i < service_ctx.service_count; i++) {
+        if (service_ctx.services[i].type == type) {
+            return service_ctx.services[i].interface;
+        }
+    }
+    return NULL;
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 39: Boot Parameter Passing
+
+## Boot Parameter System
+
+The bootloader needs to pass various parameters and configuration data to the loaded operating system in a structured way.
+
+### Core Parameter Structure
+
+````c
+#define BOOT_PARAM_MAGIC     0x4D314250  // "M1BP"
+#define MAX_MEMORY_REGIONS   16
+#define MAX_BOOT_MODULES     8
+#define MAX_CMDLINE_LENGTH   256
+
+/* Memory region descriptor */
+struct memory_region {
+    uint32_t start;
+    uint32_t size;
+    uint32_t flags;
+    uint32_t type;
+};
+
+/* Boot module information */
+struct boot_module {
+    uint32_t start;
+    uint32_t size;
+    char     name[32];
+    uint32_t flags;
+};
+
+/* Main boot parameter block */
+struct boot_params {
+    uint32_t magic;
+    uint32_t version;
+    uint32_t total_size;
+    
+    /* Memory map */
+    uint32_t num_memory_regions;
+    struct memory_region memory_map[MAX_MEMORY_REGIONS];
+    
+    /* Boot modules */
+    uint32_t num_modules;
+    struct boot_module modules[MAX_BOOT_MODULES];
+    
+    /* Command line */
+    char cmdline[MAX_CMDLINE_LENGTH];
+    
+    /* Video information */
+    uint16_t video_cols;
+    uint16_t video_rows;
+    uint32_t framebuffer_addr;
+    
+    /* Runtime services */
+    uint32_t runtime_services_ptr;
+    
+    /* Boot device info */
+    uint8_t  boot_device_type;
+    uint8_t  boot_device_id;
+    uint16_t boot_partition;
+    
+    /* Checksum */
+    uint32_t checksum;
+};
+````
+
+### Parameter Management Implementation
+
+````c
+static struct boot_params boot_params;
+
+void init_boot_params(void) {
+    memset(&boot_params, 0, sizeof(struct boot_params));
+    boot_params.magic = BOOT_PARAM_MAGIC;
+    boot_params.version = 0x0100;  // Version 1.0
+    boot_params.total_size = sizeof(struct boot_params);
+}
+
+int add_memory_region(uint32_t start, uint32_t size, uint32_t type, uint32_t flags) {
+    if (boot_params.num_memory_regions >= MAX_MEMORY_REGIONS) {
+        return -1;
+    }
+    
+    struct memory_region* region = 
+        &boot_params.memory_map[boot_params.num_memory_regions++];
+        
+    region->start = start;
+    region->size = size;
+    region->type = type;
+    region->flags = flags;
+    
+    return 0;
+}
+
+void update_checksum(void) {
+    uint32_t* ptr = (uint32_t*)&boot_params;
+    uint32_t checksum = 0;
+    int count = (sizeof(struct boot_params) - sizeof(uint32_t)) / 4;
+    
+    while (count--) {
+        checksum += *ptr++;
+    }
+    
+    boot_params.checksum = ~checksum + 1;  // Two's complement
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 40: Boot Image Compression Support
+
+## Compression System Architecture
+
+The bootloader implements a compression framework to reduce boot image size and improve load times.
+
+### Core Compression Interface
+
+````c
+#define COMPRESS_MAGIC   0x4D31435A  // "M1CZ"
+#define MAX_CHUNK_SIZE   4096
+#define MIN_CHUNK_SIZE   512
+
+typedef enum {
+    COMPRESS_NONE = 0,
+    COMPRESS_RLE,
+    COMPRESS_LZ,
+    COMPRESS_HUFFMAN
+} compression_type_t;
+
+struct compressed_header {
+    uint32_t magic;
+    uint16_t version;
+    uint16_t type;
+    uint32_t original_size;
+    uint32_t compressed_size;
+    uint32_t chunk_size;
+    uint32_t num_chunks;
+    uint32_t checksum;
+};
+````
+
+### Compression Manager Implementation
+
+````c
+struct chunk_info {
+    uint32_t offset;
+    uint32_t comp_size;
+    uint32_t orig_size;
+    uint32_t checksum;
+};
+
+static uint8_t work_buffer[MAX_CHUNK_SIZE];
+
+int decompress_boot_image(const uint8_t* src, uint8_t* dst, uint32_t* size) {
+    struct compressed_header* header = (struct compressed_header*)src;
+    struct chunk_info* chunks;
+    uint32_t offset = 0;
+    
+    // Validate header
+    if (header->magic != COMPRESS_MAGIC) {
+        return -1;
+    }
+    
+    // Get chunk table
+    chunks = (struct chunk_info*)(src + sizeof(struct compressed_header));
+    
+    // Process each chunk
+    for (uint32_t i = 0; i < header->num_chunks; i++) {
+        int status;
+        
+        switch (header->type) {
+            case COMPRESS_RLE:
+                status = decompress_rle(
+                    src + chunks[i].offset,
+                    chunks[i].comp_size,
+                    dst + offset,
+                    chunks[i].orig_size
+                );
+                break;
+                
+            case COMPRESS_LZ:
+                status = decompress_lz(
+                    src + chunks[i].offset,
+                    chunks[i].comp_size,
+                    dst + offset,
+                    chunks[i].orig_size
+                );
+                break;
+                
+            default:
+                return -2;
+        }
+        
+        if (status != 0) {
+            return status;
+        }
+        
+        offset += chunks[i].orig_size;
+    }
+    
+    *size = header->original_size;
+    return 0;
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 41: Boot Security Implementation
+
+## Security Framework
+
+The bootloader implements security measures to ensure system integrity and prevent unauthorized modifications.
+
+### Core Security Structures
+
+````c
+#define SECURITY_VERSION 0x0100
+#define HASH_SIZE       32
+#define SIG_SIZE       64
+#define KEY_SIZE       32
+
+typedef enum {
+    SEC_LEVEL_NONE,
+    SEC_LEVEL_BASIC,
+    SEC_LEVEL_SECURE,
+    SEC_LEVEL_MAX
+} security_level_t;
+
+struct security_header {
+    uint16_t version;
+    uint16_t level;
+    uint8_t  hash[HASH_SIZE];
+    uint8_t  signature[SIG_SIZE];
+    uint32_t flags;
+    uint32_t timestamp;
+};
+````
+
+### Security Manager Implementation
+
+````c
+static struct {
+    security_level_t current_level;
+    uint8_t public_key[KEY_SIZE];
+    bool secure_boot_enabled;
+    uint32_t boot_count;
+} security_ctx;
+
+int verify_boot_image(const uint8_t* image_data, size_t size) {
+    struct security_header* header;
+    uint8_t computed_hash[HASH_SIZE];
+    
+    if (size < sizeof(struct security_header)) {
+        return -1;
+    }
+    
+    header = (struct security_header*)image_data;
+    
+    // Verify version compatibility
+    if (header->version > SECURITY_VERSION) {
+        return -2;
+    }
+    
+    // Calculate image hash
+    sha256_calculate(image_data + sizeof(struct security_header),
+                    size - sizeof(struct security_header),
+                    computed_hash);
+                    
+    // Compare hashes
+    if (memcmp(computed_hash, header->hash, HASH_SIZE) != 0) {
+        return -3;
+    }
+    
+    // Verify signature if secure boot enabled
+    if (security_ctx.secure_boot_enabled) {
+        if (!verify_signature(computed_hash, 
+                            header->signature,
+                            security_ctx.public_key)) {
+            return -4;
+        }
+    }
+    
+    return 0;
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 42: Boot Network Support
+
+The network boot support allows loading boot images and configuration over the network interface.
+
+## Core Network Boot Interface
+
+```c
+#define NET_BOOT_PORT    69
+#define MAX_PACKET_SIZE  1024
+#define MAX_RETRIES     3
+#define TIMEOUT_MS      1000
+
+typedef enum {
+    NET_PROTO_TFTP,
+    NET_PROTO_HTTP,
+    NET_PROTO_CUSTOM
+} net_protocol_t;
+
+struct net_boot_config {
+    uint32_t server_ip;
+    uint16_t server_port;
+    net_protocol_t protocol;
+    char boot_file[128];
+    uint32_t timeout_ms;
+};
+```
+
+## Network Boot Implementation 
+
+```c
+static struct {
+    struct net_boot_config config;
+    uint8_t mac_addr[6];
+    uint32_t ip_addr;
+    bool link_up;
+    uint32_t bytes_received;
+} net_ctx;
+
+int init_network_boot(void) {
+    // Initialize network hardware
+    if (init_network_hardware() != 0) {
+        return -1;
+    }
+    
+    // Wait for link
+    uint32_t timeout = 5000;  // 5 seconds
+    while (!net_ctx.link_up && timeout > 0) {
+        check_link_status();
+        delay_ms(100);
+        timeout -= 100;
+    }
+    
+    if (!net_ctx.link_up) {
+        return -2;
+    }
+    
+    // Get network config via DHCP
+    if (get_network_config() != 0) {
+        return -3;
+    }
+    
+    return 0;
+}
+```
+
+## TFTP Boot Protocol Handler
+
+```c
+#define TFTP_RRQ   1
+#define TFTP_DATA  3
+#define TFTP_ACK   4
+#define TFTP_ERROR 5
+
+struct tftp_packet {
+    uint16_t opcode;
+    union {
+        uint16_t block_num;
+        uint16_t error_code;
+    };
+    uint8_t data[512];
+};
+
+int download_boot_image_tftp(const char* filename, void* buffer, size_t* size) {
+    struct tftp_packet packet;
+    uint16_t block = 1;
+    size_t total = 0;
+    
+    // Send initial RRQ
+    packet.opcode = htons(TFTP_RRQ);
+    strcpy((char*)packet.data, filename);
+    send_udp(net_ctx.config.server_ip, NET_BOOT_PORT, &packet, 
+             strlen(filename) + 3);
+             
+    // Receive data blocks
+    while (1) {
+        size_t received = receive_udp(&packet, sizeof(packet));
+        if (received < 4) continue;
+        
+        switch (ntohs(packet.opcode)) {
+            case TFTP_DATA:
+                if (ntohs(packet.block_num) == block) {
+                    memcpy(buffer + total, packet.data, received - 4);
+                    total += received - 4;
+                    send_tftp_ack(block++);
+                }
+                break;
+                
+            case TFTP_ERROR:
+                return -1;
+        }
+        
+        if (received < 516) break;  // Last packet
+    }
+    
+    *size = total;
+    return 0;
+}
+```
+
+# Magic-1 Bootloader Technical Analysis - Part 43: Boot Time Optimization
+
+## Core Optimization Framework
+
+The bootloader implements various optimizations to reduce boot time and improve performance.
+
+### Boot Time Profiler Interface
+
+````c
+#define MAX_PROFILE_POINTS 32
+#define PROFILE_NAME_LEN   32
+
+typedef struct {
+    char name[PROFILE_NAME_LEN];
+    uint32_t start_time;
+    uint32_t duration;
+    uint32_t calls;
+    bool active;
+} profile_point_t;
+
+struct boot_profile {
+    profile_point_t points[MAX_PROFILE_POINTS];
+    uint8_t point_count;
+    uint32_t total_boot_time;
+    uint32_t boot_start_time;
+};
+````
+
+### Profile Manager Implementation
+
+````c
+static struct boot_profile profile_ctx;
+
+void profile_start_point(const char* name) {
+    for (int i = 0; i < profile_ctx.point_count; i++) {
+        if (strcmp(profile_ctx.points[i].name, name) == 0) {
+            if (!profile_ctx.points[i].active) {
+                profile_ctx.points[i].start_time = get_system_time();
+                profile_ctx.points[i].active = true;
+                profile_ctx.points[i].calls++;
+            }
+            return;
+        }
+    }
+    
+    // New profile point
+    if (profile_ctx.point_count < MAX_PROFILE_POINTS) {
+        profile_point_t* point = &profile_ctx.points[profile_ctx.point_count++];
+        strncpy(point->name, name, PROFILE_NAME_LEN - 1);
+        point->start_time = get_system_time();
+        point->active = true;
+        point->calls = 1;
+    }
+}
+
+void profile_end_point(const char* name) {
+    uint32_t end_time = get_system_time();
+    
+    for (int i = 0; i < profile_ctx.point_count; i++) {
+        if (strcmp(profile_ctx.points[i].name, name) == 0) {
+            if (profile_ctx.points[i].active) {
+                profile_ctx.points[i].duration += 
+                    end_time - profile_ctx.points[i].start_time;
+                profile_ctx.points[i].active = false;
+            }
+            break;
+        }
+    }
+}
+
+void print_profile_report(void) {
+    printf("\nBoot Profile Report\n");
+    printf("==================\n");
+    printf("Total Boot Time: %d ms\n\n", 
+           get_system_time() - profile_ctx.boot_start_time);
+    printf("%-20s %10s %10s %10s\n", "Phase", "Calls", "Time(ms)", "%Total");
+    printf("-------------------------------------------------\n");
+    
+    for (int i = 0; i < profile_ctx.point_count; i++) {
+        float percent = (profile_ctx.points[i].duration * 100.0f) / 
+                       profile_ctx.total_boot_time;
+        printf("%-20s %10d %10d %10.1f\n",
+               profile_ctx.points[i].name,
+               profile_ctx.points[i].calls,
+               profile_ctx.points[i].duration,
+               percent);
+    }
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 44: Boot Configuration Management
+
+The configuration management system provides a flexible way to manage boot-time settings and parameters.
+
+## Core Configuration Manager
+
+### Configuration Structures
+```c
+#define MAX_CONFIG_ENTRIES 64
+#define MAX_KEY_LENGTH    32
+#define MAX_VALUE_LENGTH  128
+
+typedef enum {
+    CONFIG_TYPE_STRING,
+    CONFIG_TYPE_INTEGER,
+    CONFIG_TYPE_BOOLEAN,
+    CONFIG_TYPE_ARRAY
+} config_type_t;
+
+typedef struct {
+    char key[MAX_KEY_LENGTH];
+    config_type_t type;
+    union {
+        char str_value[MAX_VALUE_LENGTH];
+        int64_t int_value;
+        bool bool_value;
+        struct {
+            void* data;
+            size_t length;
+        } array;
+    };
+} config_entry_t;
+```
+
+### Configuration Manager Implementation
+```c
+static struct {
+    config_entry_t entries[MAX_CONFIG_ENTRIES];
+    uint16_t entry_count;
+    bool modified;
+    char config_file[256];
+} config_ctx;
+
+int load_boot_config(const char* filename) {
+    FILE* fp = fopen(filename, "r");
+    if (!fp) {
+        return -1;
+    }
+
+    char line[256];
+    while (fgets(line, sizeof(line), fp)) {
+        char key[MAX_KEY_LENGTH];
+        char value[MAX_VALUE_LENGTH];
+        
+        // Skip comments and empty lines
+        if (line[0] == '#' || line[0] == '\n') {
+            continue;
+        }
+        
+        if (sscanf(line, "%31[^=]=%127[^\n]", key, value) == 2) {
+            // Trim whitespace
+            trim_string(key);
+            trim_string(value);
+            
+            // Store configuration
+            set_config_value(key, value);
+        }
+    }
+    
+    fclose(fp);
+    strncpy(config_ctx.config_file, filename, sizeof(config_ctx.config_file) - 1);
+    return 0;
+}
+```
+
+# Magic-1 Bootloader Technical Analysis - Part 45: Boot Menu Implementation
+
+The boot menu provides an interactive interface for selecting boot options and configuring system parameters.
+
+## Boot Menu Core Components
+
+### Menu Structure Definition
+
+````c
+#define MAX_MENU_ITEMS 16
+#define MAX_ITEM_TEXT  64
+#define MAX_MENU_DEPTH 4
+
+typedef enum {
+    MENU_ACTION_BOOT,
+    MENU_ACTION_SUBMENU,
+    MENU_ACTION_COMMAND,
+    MENU_ACTION_EXIT
+} menu_action_t;
+
+typedef struct menu_item {
+    char text[MAX_ITEM_TEXT];
+    menu_action_t action;
+    union {
+        struct {
+            char image_name[32];
+            char parameters[64];
+        } boot;
+        struct menu* submenu;
+        void (*command)(void);
+    };
+    bool enabled;
+} menu_item_t;
+
+typedef struct menu {
+    char title[MAX_ITEM_TEXT];
+    menu_item_t items[MAX_MENU_ITEMS];
+    uint8_t item_count;
+    struct menu* parent;
+} menu_t;
+````
+
+### Menu Manager Implementation
+
+````c
+static struct {
+    menu_t* current_menu;
+    menu_t* root_menu;
+    uint8_t timeout;
+    bool timeout_enabled;
+    uint32_t last_input;
+} menu_ctx;
+
+void display_menu(menu_t* menu) {
+    clear_screen();
+    printf("\n%s\n", menu->title);
+    printf("==================\n\n");
+    
+    for (int i = 0; i < menu->item_count; i++) {
+        if (menu->items[i].enabled) {
+            printf("%d. %s\n", i + 1, menu->items[i].text);
+        } else {
+            printf("   %s (Disabled)\n", menu->items[i].text);
+        }
+    }
+    
+    if (menu->parent) {
+        printf("\n0. Back\n");
+    }
+    
+    if (menu_ctx.timeout_enabled) {
+        printf("\nAutoboot in %d seconds...\n", menu_ctx.timeout);
+    }
+    
+    printf("\nSelect option: ");
+}
+
+int handle_menu_input(char input) {
+    int selection = input - '0';
+    menu_item_t* item;
+    
+    if (selection < 0 || selection > menu_ctx.current_menu->item_count) {
+        return -1;
+    }
+    
+    if (selection == 0 && menu_ctx.current_menu->parent) {
+        menu_ctx.current_menu = menu_ctx.current_menu->parent;
+        return 0;
+    }
+    
+    item = &menu_ctx.current_menu->items[selection - 1];
+    if (!item->enabled) {
+        return -1;
+    }
+    
+    switch (item->action) {
+        case MENU_ACTION_BOOT:
+            return boot_system(item->boot.image_name, item->boot.parameters);
+            
+        case MENU_ACTION_SUBMENU:
+            menu_ctx.current_menu = item->submenu;
+            break;
+            
+        case MENU_ACTION_COMMAND:
+            item->command();
+            break;
+            
+        case MENU_ACTION_EXIT:
+            return 1;
+    }
+    
+    return 0;
+}
+````
+
+Type 'next' for Part 46 covering Boot Process State Machine.
