@@ -173,3 +173,4 @@ The information here will be divided into the following topics:
   - Communication protocol between the processor and the CF card.
   - Tools for debugging the code of the emulated processor.
   - A set of tests to verify the correctness of the emulation.
+  - [Magic‐1 Computer Bootloader Analysis](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Computer-Bootloader-Analysis)
