@@ -2380,3 +2380,693 @@ int change_password(const char* old_password, const char* new_password) {
     return 0;
 }
 ````
+
+# Magic-1 Bootloader Technical Analysis - Part 19: Hardware Abstraction Layer (HAL)
+
+## Core HAL Architecture
+
+The HAL provides a uniform interface to hardware components while isolating platform-specific details.
+
+### Base HAL Interface
+
+```c
+#pragma once
+#include <stdint.h>
+
+typedef enum {
+    HAL_SUCCESS = 0,
+    HAL_ERROR_INVALID_PARAM = -1,
+    HAL_ERROR_NOT_INITIALIZED = -2,
+    HAL_ERROR_HARDWARE = -3,
+    HAL_ERROR_TIMEOUT = -4
+} hal_status_t;
+
+/* Core HAL interface functions */
+typedef struct {
+    /* System Control */
+    void (*reset_system)(void);
+    void (*halt_system)(void);
+    void (*delay_ms)(uint32_t ms);
+    
+    /* Memory Management */
+    void* (*mem_map)(uint32_t phys_addr, size_t size);
+    void (*mem_unmap)(void* addr);
+    
+    /* Interrupt Management */
+    void (*enable_irq)(uint8_t irq);
+    void (*disable_irq)(uint8_t irq);
+    
+    /* I/O Operations */
+    uint8_t (*read_io8)(uint16_t port);
+    void (*write_io8)(uint16_t port, uint8_t value);
+    uint16_t (*read_io16)(uint16_t port);
+    void (*write_io16)(uint16_t port, uint16_t value);
+} hal_ops_t;
+```
+
+### Magic-1 HAL Implementation
+
+```c
+#include "hal.h"
+
+/* Hardware-specific definitions */
+#define MAGIC1_CONTROL_REG   0xFFF0
+#define MAGIC1_STATUS_REG    0xFFF2
+#define MAGIC1_RESET_BIT     0x01
+#define MAGIC1_HALT_BIT      0x02
+
+static hal_ops_t magic1_hal_ops;
+
+static void magic1_reset_system(void) {
+    /* Set reset bit in control register */
+    uint16_t ctrl = read_io16(MAGIC1_CONTROL_REG);
+    write_io16(MAGIC1_CONTROL_REG, ctrl | MAGIC1_RESET_BIT);
+    
+    /* System should reset, but if we get here, halt */
+    while(1) { }
+}
+
+static void magic1_delay_ms(uint32_t ms) {
+    uint32_t cycles = ms * (CLOCK_FREQUENCY / 1000);
+    while(cycles--) {
+        __asm__ volatile("nop");
+    }
+}
+
+/* Initialize HAL operations structure */
+void hal_init(void) {
+    magic1_hal_ops.reset_system = magic1_reset_system;
+    magic1_hal_ops.halt_system = magic1_halt_system;
+    magic1_hal_ops.delay_ms = magic1_delay_ms;
+    magic1_hal_ops.mem_map = magic1_mem_map;
+    magic1_hal_ops.mem_unmap = magic1_mem_unmap;
+    magic1_hal_ops.enable_irq = magic1_enable_irq;
+    magic1_hal_ops.disable_irq = magic1_disable_irq;
+    magic1_hal_ops.read_io8 = magic1_read_io8;
+    magic1_hal_ops.write_io8 = magic1_write_io8;
+    magic1_hal_ops.read_io16 = magic1_read_io16;
+    magic1_hal_ops.write_io16 = magic1_write_io16;
+}
+```
+
+### HAL Unit Tests
+
+```c
+#include "unity.h"
+#include "hal.h"
+
+void setUp(void) {
+    hal_init();
+}
+
+void tearDown(void) {
+    /* Nothing to clean up */
+}
+
+void test_io_operations(void) {
+    /* Test 8-bit I/O */
+    write_io8(0xFF00, 0x55);
+    TEST_ASSERT_EQUAL_UINT8(0x55, read_io8(0xFF00));
+    
+    /* Test 16-bit I/O */
+    write_io16(0xFF02, 0xAA55);
+    TEST_ASSERT_EQUAL_UINT16(0xAA55, read_io16(0xFF02));
+}
+
+void test_interrupt_management(void) {
+    /* Test IRQ enable/disable */
+    enable_irq(1);
+    TEST_ASSERT_BIT_HIGH(read_io16(MAGIC1_STATUS_REG), 1);
+    
+    disable_irq(1);
+    TEST_ASSERT_BIT_LOW(read_io16(MAGIC1_STATUS_REG), 1);
+}
+```
+
+# Magic-1 Bootloader Technical Analysis - Part 20: Power Management and System Control
+
+## System Control Architecture
+
+The power management and system control module handles system states, power modes, and hardware configuration.
+
+### Core Power Management Interface
+
+````c
+#pragma once
+#include <stdint.h>
+
+/* System power states */
+typedef enum {
+    POWER_STATE_RUN,      // Normal operation
+    POWER_STATE_IDLE,     // CPU idle, peripherals active
+    POWER_STATE_STANDBY,  // Low power mode, quick wake
+    POWER_STATE_SHUTDOWN  // Full power down
+} power_state_t;
+
+/* Clock configuration */
+typedef struct {
+    uint8_t  pll_multiplier;  // 1-16
+    uint8_t  pll_divider;     // 1-8
+    uint8_t  cpu_divider;     // 1-8
+    uint8_t  periph_divider;  // 1-8
+    uint32_t target_freq;     // Desired CPU frequency
+} clock_config_t;
+````
+
+### Power Management Implementation
+
+````c
+#include "power_mgmt.h"
+
+#define POWER_CTRL_REG    0xFFF4
+#define CLOCK_CTRL_REG    0xFFF6
+#define STATUS_REG        0xFFF8
+
+#define PWR_MODE_MASK     0x03
+#define PLL_LOCK_BIT      0x80
+#define CLK_STABLE_BIT    0x40
+
+static power_state_t current_power_state = POWER_STATE_RUN;
+static clock_config_t current_clock_config;
+
+int set_power_state(power_state_t new_state) {
+    uint16_t ctrl_reg;
+    
+    if (new_state == current_power_state) {
+        return 0;  // Already in requested state
+    }
+    
+    // Read current control register
+    ctrl_reg = read_io16(POWER_CTRL_REG);
+    
+    // Clear power mode bits
+    ctrl_reg &= ~PWR_MODE_MASK;
+    
+    // Set new power mode
+    switch (new_state) {
+        case POWER_STATE_RUN:
+            ctrl_reg |= 0x00;
+            break;
+            
+        case POWER_STATE_IDLE:
+            ctrl_reg |= 0x01;
+            break;
+            
+        case POWER_STATE_STANDBY:
+            ctrl_reg |= 0x02;
+            break;
+            
+        case POWER_STATE_SHUTDOWN:
+            ctrl_reg |= 0x03;
+            break;
+            
+        default:
+            return -1;
+    }
+    
+    // Update control register
+    write_io16(POWER_CTRL_REG, ctrl_reg);
+    
+    // Wait for state change to complete
+    while ((read_io16(STATUS_REG) & PWR_MODE_MASK) != 
+           (ctrl_reg & PWR_MODE_MASK)) {
+        // Timeout check could be added here
+    }
+    
+    current_power_state = new_state;
+    return 0;
+}
+````
+
+### Clock Management Module
+
+````c
+#include "power_mgmt.h"
+
+int configure_system_clock(const clock_config_t* config) {
+    uint16_t clock_ctrl;
+    uint32_t timeout = 1000;  // Timeout counter
+    
+    // Validate configuration
+    if (!config || config->pll_multiplier > 16 || 
+        config->pll_divider > 8 || config->cpu_divider > 8) {
+        return -1;
+    }
+    
+    // Build clock control value
+    clock_ctrl = ((config->pll_multiplier - 1) << 12) |
+                ((config->pll_divider - 1) << 9) |
+                ((config->cpu_divider - 1) << 6) |
+                ((config->periph_divider - 1) << 3);
+                
+    // Update clock control register
+    write_io16(CLOCK_CTRL_REG, clock_ctrl);
+    
+    // Wait for PLL lock and clock stabilization
+    while (timeout--) {
+        if ((read_io16(STATUS_REG) & (PLL_LOCK_BIT | CLK_STABLE_BIT)) ==
+            (PLL_LOCK_BIT | CLK_STABLE_BIT)) {
+            memcpy(&current_clock_config, config, sizeof(clock_config_t));
+            return 0;
+        }
+    }
+    
+    return -1;  // Timeout waiting for clock stabilization
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 21: Boot Image Format and Verification
+
+## Boot Image Structure and Management
+
+### Boot Image Header Definition
+
+The boot image format follows a strict structure for reliability and security:
+
+````c
+#define MAGIC_NUMBER     0x4D31    // "M1"
+#define IMAGE_VERSION    0x0001
+#define MAX_IMAGE_NAME   32
+#define MAX_SIGNATURES   4
+
+typedef struct {
+    uint16_t magic;              // Magic number identifier
+    uint16_t version;           // Image format version
+    uint32_t total_size;        // Total image size including header
+    uint32_t entry_point;       // Entry point address
+    uint32_t load_address;      // Load address
+    uint32_t code_size;         // Size of code segment
+    uint32_t data_size;         // Size of data segment
+    uint32_t bss_size;          // Size of BSS segment
+    uint32_t symbol_offset;     // Offset to symbol table
+    uint32_t reloc_offset;      // Offset to relocation table
+    uint8_t  flags;             // Image flags
+    uint8_t  cpu_type;          // Target CPU type
+    char     name[MAX_IMAGE_NAME]; // Image name
+    uint8_t  signatures[MAX_SIGNATURES][64]; // Digital signatures
+    uint32_t checksum;          // CRC32 of image excluding header
+} __attribute__((packed)) boot_image_header_t;
+````
+
+### Image Verification Implementation
+
+````c
+#include "boot_image.h"
+#include "crypto/crc32.h"
+#include "crypto/sha256.h"
+
+static const uint8_t public_key[32] = {
+    0x55, 0xAA, /* ... public key data ... */
+};
+
+int verify_boot_image(const void* image_data, size_t size) {
+    const boot_image_header_t* header = (const boot_image_header_t*)image_data;
+    uint32_t computed_crc;
+    
+    // Verify minimum size
+    if (size < sizeof(boot_image_header_t)) {
+        return -1;
+    }
+    
+    // Check magic number and version
+    if (header->magic != MAGIC_NUMBER || 
+        header->version != IMAGE_VERSION) {
+        return -2;
+    }
+    
+    // Verify total size
+    if (size < header->total_size) {
+        return -3;
+    }
+    
+    // Calculate and verify checksum
+    computed_crc = crc32(0, 
+        (uint8_t*)image_data + sizeof(boot_image_header_t),
+        header->total_size - sizeof(boot_image_header_t));
+        
+    if (computed_crc != header->checksum) {
+        return -4;
+    }
+    
+    // Verify digital signatures if present
+    if (header->flags & IMAGE_FLAG_SIGNED) {
+        if (verify_signatures(header) != 0) {
+            return -5;
+        }
+    }
+    
+    return 0;
+}
+````
+
+### Image Loading and Processing
+
+````c
+#include "boot_image.h"
+#include "memory/mmu.h"
+
+int load_boot_image(const void* image_data) {
+    const boot_image_header_t* header = (const boot_image_header_t*)image_data;
+    const uint8_t* data = (const uint8_t*)image_data;
+    void* load_addr;
+    
+    // First verify the image
+    if (verify_boot_image(image_data, header->total_size) != 0) {
+        return -1;
+    }
+    
+    // Allocate and map memory
+    load_addr = mmu_map_region(header->load_address, 
+                              header->total_size,
+                              MMU_FLAG_READ | MMU_FLAG_WRITE | MMU_FLAG_EXEC);
+                              
+    if (!load_addr) {
+        return -2;
+    }
+    
+    // Copy code segment
+    memcpy((void*)header->load_address,
+           data + sizeof(boot_image_header_t),
+           header->code_size);
+           
+    // Copy data segment
+    memcpy((void*)(header->load_address + header->code_size),
+           data + sizeof(boot_image_header_t) + header->code_size,
+           header->data_size);
+           
+    // Clear BSS segment
+    memset((void*)(header->load_address + header->code_size + header->data_size),
+           0,
+           header->bss_size);
+           
+    // Process relocations if present
+    if (header->reloc_offset) {
+        process_relocations(header);
+    }
+    
+    return 0;
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 22: System Initialization and Boot Process
+
+## Initial Boot Sequence
+
+The system initialization process follows a carefully orchestrated sequence of steps to bring the Magic-1 hardware to a known good state.
+
+### Core Initialization Sequence
+
+````c
+#define INIT_FLAG_MMU_ENABLED    (1 << 0)
+#define INIT_FLAG_CACHE_ENABLED  (1 << 1)
+#define INIT_FLAG_INTERRUPTS_ON  (1 << 2)
+
+typedef enum {
+    BOOT_PHASE_RESET,
+    BOOT_PHASE_EARLY_INIT,
+    BOOT_PHASE_HARDWARE_INIT,
+    BOOT_PHASE_MEMORY_INIT,
+    BOOT_PHASE_DEVICE_INIT,
+    BOOT_PHASE_FINAL_INIT
+} boot_phase_t;
+
+typedef struct {
+    boot_phase_t current_phase;
+    uint32_t flags;
+    uint32_t boot_time;
+    uint32_t error_code;
+} boot_state_t;
+````
+
+### Early Initialization Assembly
+
+````assembly
+        .section .text.init
+        .global _start
+_start:
+        # Disable interrupts
+        cli
+        
+        # Set up initial stack
+        ldi     sp, #0x8000
+        
+        # Clear BSS section
+        ldi     a0, #__bss_start
+        ldi     a1, #__bss_end
+        ldi     a2, #0
+clear_bss:
+        cmp     a0, a1
+        beq     bss_done
+        st      a2, (a0)
+        inc     a0
+        br      clear_bss
+bss_done:
+
+        # Jump to C initialization
+        call    boot_init
+````
+
+### Main Boot Initialization
+
+````c
+static boot_state_t boot_state = {
+    .current_phase = BOOT_PHASE_RESET,
+    .flags = 0,
+    .boot_time = 0,
+    .error_code = 0
+};
+
+void boot_init(void) {
+    // Early hardware initialization
+    early_hw_init();
+    boot_state.current_phase = BOOT_PHASE_EARLY_INIT;
+    
+    // Initialize memory subsystem
+    if (init_memory() != 0) {
+        boot_state.error_code = ERR_MEMORY_INIT;
+        panic();
+    }
+    boot_state.current_phase = BOOT_PHASE_MEMORY_INIT;
+    
+    // Enable MMU
+    if (mmu_init() == 0) {
+        boot_state.flags |= INIT_FLAG_MMU_ENABLED;
+    }
+    
+    // Initialize essential devices
+    init_uart();
+    init_timer();
+    init_interrupt_controller();
+    
+    boot_state.current_phase = BOOT_PHASE_DEVICE_INIT;
+    
+    // Enable interrupts
+    sti();
+    boot_state.flags |= INIT_FLAG_INTERRUPTS_ON;
+    
+    // Jump to main bootloader code
+    bootloader_main();
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 23: Memory Management and Cache Control
+
+## Memory Management System
+
+The Magic-1's memory management system handles address translation, cache control, and memory protection.
+
+### Memory Manager Core Interface
+
+```c
+#include <stdint.h>
+
+/* Memory protection flags */
+#define MEM_PROT_READ    (1 << 0)
+#define MEM_PROT_WRITE   (1 << 1)
+#define MEM_PROT_EXEC    (1 << 2)
+
+/* Memory type definitions */
+#define MEM_TYPE_RAM     0
+#define MEM_TYPE_ROM     1
+#define MEM_TYPE_DEVICE  2
+
+struct memory_region {
+    uint32_t start;          /* Start address */
+    uint32_t size;           /* Region size */
+    uint8_t  type;          /* Memory type */
+    uint8_t  protection;    /* Protection flags */
+    uint8_t  cacheable;     /* Cache enable flag */
+    char     name[16];      /* Region name */
+};
+```
+
+### Cache Control Implementation
+
+```c
+#define CACHE_CTRL_REG   0xFFF2
+#define CACHE_FLUSH_BIT  0x01
+#define CACHE_ENABLE_BIT 0x02
+
+void flush_cache(void) {
+    uint16_t ctrl;
+    
+    /* Read current cache control */
+    ctrl = read_io16(CACHE_CTRL_REG);
+    
+    /* Set flush bit */
+    write_io16(CACHE_CTRL_REG, ctrl | CACHE_FLUSH_BIT);
+    
+    /* Wait for flush to complete */
+    while(read_io16(CACHE_CTRL_REG) & CACHE_FLUSH_BIT) {
+        /* Busy wait */
+    }
+}
+
+int configure_cache(int enable) {
+    uint16_t ctrl = read_io16(CACHE_CTRL_REG);
+    
+    if(enable) {
+        ctrl |= CACHE_ENABLE_BIT;
+    } else {
+        ctrl &= ~CACHE_ENABLE_BIT;
+    }
+    
+    write_io16(CACHE_CTRL_REG, ctrl);
+    return 0;
+}
+```
+
+### Memory Region Management
+
+```c
+#define MAX_MEMORY_REGIONS 16
+
+static struct memory_region regions[MAX_MEMORY_REGIONS];
+static int num_regions = 0;
+
+int register_memory_region(const struct memory_region *region) {
+    if(num_regions >= MAX_MEMORY_REGIONS) {
+        return -1;
+    }
+    
+    /* Check for overlap with existing regions */
+    for(int i = 0; i < num_regions; i++) {
+        if((region->start < (regions[i].start + regions[i].size)) &&
+           ((region->start + region->size) > regions[i].start)) {
+            return -2;
+        }
+    }
+    
+    /* Add new region */
+    memcpy(&regions[num_regions], region, sizeof(struct memory_region));
+    num_regions++;
+    
+    return 0;
+}
+```
+
+# Magic-1 Bootloader Technical Analysis - Part 24: Interrupt Management System
+
+## Interrupt Controller Architecture
+
+The Magic-1's interrupt system provides prioritized hardware and software interrupt handling with nested interrupt support.
+
+### Core Interrupt Definitions
+
+````c
+#define MAX_INTERRUPTS 16
+#define IRQ_LEVELS     8
+
+/* Interrupt vector definitions */
+#define IRQ_NMI        0   /* Non-maskable interrupt */
+#define IRQ_TIMER      1   /* System timer */
+#define IRQ_UART0      2   /* Primary UART */
+#define IRQ_UART1      3   /* Secondary UART */
+#define IRQ_IDE        4   /* IDE interface */
+#define IRQ_RTC        5   /* Real-time clock */
+#define IRQ_FAULT      6   /* CPU fault */
+#define IRQ_TRAP       7   /* Software trap */
+
+/* Interrupt priority levels */
+typedef enum {
+    IPL_NONE = 0,
+    IPL_LOW  = 1,
+    IPL_MED  = 4,
+    IPL_HIGH = 6,
+    IPL_NMI  = 7
+} ipl_t;
+````
+
+### Vector Table Implementation
+
+````c
+#include "interrupts.h"
+
+typedef struct {
+    void (*handler)(void);
+    ipl_t priority;
+    uint32_t count;
+    const char *name;
+} vector_entry_t;
+
+static vector_entry_t vector_table[MAX_INTERRUPTS] = {
+    [IRQ_NMI]   = { nmi_handler,   IPL_NMI,  0, "NMI" },
+    [IRQ_TIMER] = { timer_handler, IPL_HIGH, 0, "Timer" },
+    [IRQ_UART0] = { uart0_handler, IPL_MED,  0, "UART0" },
+    [IRQ_UART1] = { uart1_handler, IPL_MED,  0, "UART1" },
+    [IRQ_IDE]   = { ide_handler,   IPL_LOW,  0, "IDE" },
+    [IRQ_RTC]   = { rtc_handler,   IPL_LOW,  0, "RTC" },
+    [IRQ_FAULT] = { fault_handler, IPL_NMI,  0, "Fault" },
+    [IRQ_TRAP]  = { trap_handler,  IPL_HIGH, 0, "Trap" }
+};
+
+/* Initialize vector table in hardware */
+void init_vectors(void) {
+    for(int i = 0; i < MAX_INTERRUPTS; i++) {
+        if(vector_table[i].handler) {
+            write_vector(i, vector_table[i].handler);
+            set_vector_priority(i, vector_table[i].priority);
+        }
+    }
+}
+````
+
+### Interrupt Controller Management
+
+````c
+#define INT_CTRL_BASE   0xFFC0
+#define INT_MASK_REG    (INT_CTRL_BASE + 0)
+#define INT_STATUS_REG  (INT_CTRL_BASE + 2)
+#define INT_ACK_REG     (INT_CTRL_BASE + 4)
+#define INT_PRIO_REG    (INT_CTRL_BASE + 6)
+
+static uint16_t interrupt_mask = 0;
+static uint8_t current_ipl = IPL_NONE;
+
+void enable_interrupt(uint8_t irq) {
+    if(irq < MAX_INTERRUPTS) {
+        interrupt_mask |= (1 << irq);
+        write_io16(INT_MASK_REG, interrupt_mask);
+    }
+}
+
+void set_ipl(uint8_t level) {
+    current_ipl = level;
+    write_io16(INT_PRIO_REG, level);
+}
+
+void interrupt_dispatch(void) {
+    uint16_t active = read_io16(INT_STATUS_REG);
+    
+    for(int i = 0; i < MAX_INTERRUPTS; i++) {
+        if(active & (1 << i)) {
+            if(vector_table[i].handler && 
+               vector_table[i].priority > current_ipl) {
+                vector_table[i].count++;
+                vector_table[i].handler();
+            }
+            write_io16(INT_ACK_REG, 1 << i);
+        }
+    }
+}
+````
