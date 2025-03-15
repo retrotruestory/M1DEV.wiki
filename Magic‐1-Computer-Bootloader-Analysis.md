@@ -3070,3 +3070,1143 @@ void interrupt_dispatch(void) {
     }
 }
 ````
+
+# Magic-1 Bootloader Technical Analysis - Part 25: Device Drivers and Hardware Interface Layer
+
+## Device Driver Framework
+
+The Magic-1 hardware abstraction employs a modular driver system for managing various hardware components.
+
+### Core Driver Interface
+
+```c
+#include <stdint.h>
+
+typedef enum {
+    DRIVER_STATUS_OK = 0,
+    DRIVER_STATUS_ERROR = -1,
+    DRIVER_STATUS_TIMEOUT = -2,
+    DRIVER_STATUS_NOT_SUPPORTED = -3
+} driver_status_t;
+
+typedef struct device_driver {
+    const char* name;
+    uint32_t base_address;
+    uint32_t irq_number;
+    
+    /* Driver operations */
+    int (*init)(struct device_driver* driver);
+    int (*read)(struct device_driver* driver, void* buffer, size_t size);
+    int (*write)(struct device_driver* driver, const void* buffer, size_t size);
+    int (*ioctl)(struct device_driver* driver, uint32_t cmd, void* arg);
+    void (*irq_handler)(struct device_driver* driver);
+    void (*shutdown)(struct device_driver* driver);
+    
+    /* Private data */
+    void* private_data;
+} device_driver_t;
+```
+
+### UART Driver Implementation
+
+```c
+#include "driver_interface.h"
+
+#define UART_RBR 0x00   /* Receive Buffer Register */
+#define UART_THR 0x00   /* Transmit Holding Register */
+#define UART_IER 0x01   /* Interrupt Enable Register */
+#define UART_FCR 0x02   /* FIFO Control Register */
+#define UART_LCR 0x03   /* Line Control Register */
+#define UART_LSR 0x05   /* Line Status Register */
+
+typedef struct {
+    uint8_t tx_fifo[16];
+    uint8_t rx_fifo[16];
+    uint8_t tx_head;
+    uint8_t tx_tail;
+    uint8_t rx_head;
+    uint8_t rx_tail;
+} uart_private_t;
+
+static int uart_init(device_driver_t* driver) {
+    uint16_t base = driver->base_address;
+    
+    /* Initialize UART hardware */
+    outb(base + UART_LCR, 0x80);    /* Enable DLAB */
+    outb(base + UART_RBR, 0x0C);    /* Baud rate divisor */
+    outb(base + UART_IER, 0x00);
+    outb(base + UART_LCR, 0x03);    /* 8N1 */
+    outb(base + UART_FCR, 0x07);    /* Enable and clear FIFOs */
+    
+    /* Allocate private data */
+    driver->private_data = malloc(sizeof(uart_private_t));
+    memset(driver->private_data, 0, sizeof(uart_private_t));
+    
+    return DRIVER_STATUS_OK;
+}
+```
+
+### IDE Controller Driver
+
+```c
+#include "driver_interface.h"
+
+#define IDE_DATA    0x00
+#define IDE_ERROR   0x01
+#define IDE_STATUS  0x07
+#define IDE_COMMAND 0x07
+
+typedef struct {
+    uint8_t is_present;
+    uint8_t is_master;
+    uint16_t cylinders;
+    uint16_t heads;
+    uint16_t sectors;
+} ide_private_t;
+
+static int ide_init(device_driver_t* driver) {
+    uint16_t base = driver->base_address;
+    ide_private_t* priv;
+    
+    /* Allocate private data */
+    driver->private_data = malloc(sizeof(ide_private_t));
+    priv = (ide_private_t*)driver->private_data;
+    
+    /* Detect drive presence */
+    outb(base + IDE_COMMAND, 0xEC);  /* IDENTIFY command */
+    if (inb(base + IDE_STATUS) == 0) {
+        priv->is_present = 0;
+        return DRIVER_STATUS_ERROR;
+    }
+    
+    /* Read identification data */
+    for (int i = 0; i < 256; i++) {
+        uint16_t data = inw(base + IDE_DATA);
+        /* Process identification data */
+    }
+    
+    return DRIVER_STATUS_OK;
+}
+```
+
+# Magic-1 Bootloader Technical Analysis - Part 26: File System Support
+
+## File System Layer Implementation
+
+The Magic-1 bootloader implements a minimal file system layer to handle boot images and configuration files.
+
+### Core File System Interface
+
+````c
+#define FS_MAX_PATH      256
+#define FS_MAX_NAME      64
+#define FS_MAX_OPEN      8
+#define FS_SECTOR_SIZE   512
+
+typedef enum {
+    FS_TYPE_NONE = 0,
+    FS_TYPE_FAT16,
+    FS_TYPE_FAT32,
+    FS_TYPE_M1FS
+} fs_type_t;
+
+typedef struct {
+    char     name[FS_MAX_NAME];
+    uint32_t size;
+    uint32_t start_sector;
+    uint8_t  attributes;
+    uint32_t create_time;
+    uint32_t modify_time;
+} fs_entry_t;
+````
+
+### M1FS (Magic-1 File System) Implementation
+
+````c
+#define M1FS_MAGIC       0x4D314653  // "M1FS"
+#define M1FS_VERSION     0x0100
+#define M1FS_BLOCK_SIZE  2048
+
+struct m1fs_superblock {
+    uint32_t magic;
+    uint16_t version;
+    uint16_t block_size;
+    uint32_t total_blocks;
+    uint32_t free_blocks;
+    uint32_t root_block;
+    uint8_t  label[16];
+    uint8_t  reserved[32];
+} __attribute__((packed));
+
+struct m1fs_directory_entry {
+    char     name[FS_MAX_NAME];
+    uint32_t first_block;
+    uint32_t size;
+    uint8_t  type;
+    uint8_t  attributes;
+    uint32_t create_time;
+    uint32_t modify_time;
+    uint8_t  reserved[16];
+} __attribute__((packed));
+````
+
+### File Operations Implementation
+
+````c
+typedef struct {
+    fs_entry_t entry;
+    uint32_t position;
+    uint8_t  mode;
+    uint8_t  dirty;
+    uint8_t* buffer;
+} file_handle_t;
+
+static file_handle_t open_files[FS_MAX_OPEN];
+
+int fs_open(const char* path, uint8_t mode) {
+    int handle = -1;
+    fs_entry_t entry;
+    
+    // Find free handle
+    for(int i = 0; i < FS_MAX_OPEN; i++) {
+        if(!open_files[i].buffer) {
+            handle = i;
+            break;
+        }
+    }
+    
+    if(handle < 0) {
+        return -1; // No free handles
+    }
+    
+    // Look up file entry
+    if(fs_lookup(path, &entry) != 0) {
+        return -2; // File not found
+    }
+    
+    // Initialize handle
+    open_files[handle].entry = entry;
+    open_files[handle].position = 0;
+    open_files[handle].mode = mode;
+    open_files[handle].dirty = 0;
+    open_files[handle].buffer = malloc(FS_SECTOR_SIZE);
+    
+    return handle;
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 27: Configuration Management
+
+The configuration management system handles bootloader settings, system parameters, and hardware configuration.
+
+## Core Configuration System
+
+### Configuration Data Structures
+
+````c
+#define CONFIG_MAGIC    0x4D314346  // "M1CF"
+#define MAX_CONFIG_SIZE 4096
+#define MAX_KEY_LENGTH  32
+#define MAX_VAL_LENGTH  128
+
+typedef struct config_entry {
+    char key[MAX_KEY_LENGTH];
+    char value[MAX_VAL_LENGTH];
+    struct config_entry* next;
+} config_entry_t;
+
+typedef struct {
+    uint32_t magic;
+    uint16_t version;
+    uint16_t num_entries;
+    uint32_t checksum;
+    config_entry_t* entries;
+} config_data_t;
+````
+
+### Configuration Storage Manager
+
+````c
+static config_data_t config;
+
+int save_config(void) {
+    uint8_t buffer[MAX_CONFIG_SIZE];
+    uint32_t offset = 0;
+    config_entry_t* entry;
+    
+    // Write header
+    memcpy(buffer + offset, &config.magic, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(buffer + offset, &config.version, sizeof(uint16_t));
+    offset += sizeof(uint16_t);
+    memcpy(buffer + offset, &config.num_entries, sizeof(uint16_t));
+    offset += sizeof(uint16_t);
+    
+    // Write entries
+    for(entry = config.entries; entry; entry = entry->next) {
+        uint8_t key_len = strlen(entry->key);
+        uint8_t val_len = strlen(entry->value);
+        
+        buffer[offset++] = key_len;
+        memcpy(buffer + offset, entry->key, key_len);
+        offset += key_len;
+        
+        buffer[offset++] = val_len;
+        memcpy(buffer + offset, entry->value, val_len);
+        offset += val_len;
+    }
+    
+    // Calculate and write checksum
+    config.checksum = calculate_crc32(buffer, offset);
+    memcpy(buffer + offset, &config.checksum, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    
+    // Write to storage
+    return write_config_sector(buffer, offset);
+}
+````
+
+### Configuration API Implementation
+
+````c
+const char* config_get(const char* key) {
+    config_entry_t* entry;
+    
+    for(entry = config.entries; entry; entry = entry->next) {
+        if(strcmp(entry->key, key) == 0) {
+            return entry->value;
+        }
+    }
+    
+    return NULL;
+}
+
+int config_set(const char* key, const char* value) {
+    config_entry_t* entry;
+    
+    // Look for existing entry
+    for(entry = config.entries; entry; entry = entry->next) {
+        if(strcmp(entry->key, key) == 0) {
+            strncpy(entry->value, value, MAX_VAL_LENGTH - 1);
+            entry->value[MAX_VAL_LENGTH - 1] = '\0';
+            return 0;
+        }
+    }
+    
+    // Create new entry
+    entry = malloc(sizeof(config_entry_t));
+    if(!entry) {
+        return -1;
+    }
+    
+    strncpy(entry->key, key, MAX_KEY_LENGTH - 1);
+    entry->key[MAX_KEY_LENGTH - 1] = '\0';
+    strncpy(entry->value, value, MAX_VAL_LENGTH - 1);
+    entry->value[MAX_VAL_LENGTH - 1] = '\0';
+    
+    // Add to list
+    entry->next = config.entries;
+    config.entries = entry;
+    config.num_entries++;
+    
+    return 0;
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 28: System Diagnostics and Debug Support
+
+## Debug Framework Implementation
+
+### Core Debug Interface
+First, let's define our debug interface structures:
+
+````c
+#define DEBUG_BUFFER_SIZE 1024
+#define MAX_BREAKPOINTS 8
+#define MAX_WATCHPOINTS 4
+
+typedef enum {
+    DEBUG_LEVEL_NONE = 0,
+    DEBUG_LEVEL_ERROR,
+    DEBUG_LEVEL_WARN,
+    DEBUG_LEVEL_INFO,
+    DEBUG_LEVEL_DEBUG
+} debug_level_t;
+
+typedef struct {
+    uint16_t address;
+    uint16_t original_opcode;
+    bool enabled;
+    char description[32];
+} breakpoint_t;
+
+typedef struct {
+    uint16_t address;
+    uint16_t size;
+    uint16_t last_value;
+    bool enabled;
+    void (*callback)(uint16_t addr, uint16_t old_val, uint16_t new_val);
+} watchpoint_t;
+````
+
+### Debug Manager Implementation
+
+````c
+static struct {
+    debug_level_t current_level;
+    breakpoint_t breakpoints[MAX_BREAKPOINTS];
+    watchpoint_t watchpoints[MAX_WATCHPOINTS];
+    char debug_buffer[DEBUG_BUFFER_SIZE];
+    uint16_t buffer_pos;
+    bool single_step_mode;
+} debug_context;
+
+void debug_init(void) {
+    debug_context.current_level = DEBUG_LEVEL_INFO;
+    debug_context.buffer_pos = 0;
+    debug_context.single_step_mode = false;
+    
+    // Install debug trap handler
+    install_trap_handler(debug_trap_handler);
+}
+
+int set_breakpoint(uint16_t addr, const char* desc) {
+    for (int i = 0; i < MAX_BREAKPOINTS; i++) {
+        if (!debug_context.breakpoints[i].enabled) {
+            debug_context.breakpoints[i].address = addr;
+            debug_context.breakpoints[i].original_opcode = read_memory(addr);
+            debug_context.breakpoints[i].enabled = true;
+            strncpy(debug_context.breakpoints[i].description, desc, 31);
+            
+            // Replace instruction with trap
+            write_memory(addr, 0xFFFF);  // TRAP instruction
+            return i;
+        }
+    }
+    return -1;  // No free breakpoints
+}
+````
+
+### Memory Inspection and Modification Tools
+
+````c
+void dump_memory(uint16_t start, uint16_t length) {
+    for (uint16_t addr = start; addr < start + length; addr += 16) {
+        printf("%04X: ", addr);
+        
+        // Hex display
+        for (int i = 0; i < 16; i++) {
+            if (i == 8) printf("- ");
+            printf("%02X ", read_memory(addr + i));
+        }
+        
+        printf(" |");
+        // ASCII display
+        for (int i = 0; i < 16; i++) {
+            uint8_t byte = read_memory(addr + i);
+            printf("%c", (byte >= 32 && byte <= 126) ? byte : '.');
+        }
+        printf("|\n");
+    }
+}
+
+void modify_memory(uint16_t addr, uint8_t value) {
+    if (is_memory_protected(addr)) {
+        debug_printf(DEBUG_LEVEL_ERROR, 
+                    "Cannot modify protected memory at %04X\n", addr);
+        return;
+    }
+    write_memory(addr, value);
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 29: User Interface and Command Processing
+
+## Command Line Interface Implementation
+
+### Command Interpreter Core
+
+First, let's define the command structure:
+
+````c
+#define MAX_CMD_LENGTH  32
+#define MAX_ARGS        8
+#define MAX_HELP_TEXT  128
+
+typedef struct command {
+    const char* name;
+    const char* help_text;
+    int min_args;
+    int max_args;
+    int (*handler)(int argc, char* argv[]);
+    bool requires_auth;
+} command_t;
+
+typedef enum {
+    CMD_SUCCESS = 0,
+    CMD_ERROR = -1,
+    CMD_NOT_FOUND = -2,
+    CMD_INVALID_ARGS = -3,
+    CMD_AUTH_REQUIRED = -4
+} cmd_result_t;
+````
+
+### Command Processing Engine
+
+````c
+static const command_t commands[] = {
+    {
+        .name = "boot",
+        .help_text = "boot <image_name> - Boot specified system image",
+        .min_args = 1,
+        .max_args = 1,
+        .handler = cmd_boot_handler,
+        .requires_auth = true
+    },
+    {
+        .name = "show",
+        .help_text = "show <config|memory|devices> - Display system information",
+        .min_args = 1,
+        .max_args = 2,
+        .handler = cmd_show_handler,
+        .requires_auth = false
+    },
+    // Null terminator
+    {NULL, NULL, 0, 0, NULL, false}
+};
+
+static cmd_result_t process_command_line(const char* input) {
+    char buffer[MAX_CMD_LENGTH];
+    char* args[MAX_ARGS];
+    int argc = 0;
+    
+    // Skip leading whitespace
+    while (*input && isspace(*input)) input++;
+    
+    if (*input == '\0') return CMD_SUCCESS;  // Empty line
+    
+    // Parse command and arguments
+    strncpy(buffer, input, MAX_CMD_LENGTH - 1);
+    buffer[MAX_CMD_LENGTH - 1] = '\0';
+    
+    char* token = strtok(buffer, " \t");
+    while (token && argc < MAX_ARGS) {
+        args[argc++] = token;
+        token = strtok(NULL, " \t");
+    }
+    
+    // Find and execute command
+    for (const command_t* cmd = commands; cmd->name; cmd++) {
+        if (strcmp(args[0], cmd->name) == 0) {
+            if (argc - 1 < cmd->min_args || argc - 1 > cmd->max_args) {
+                printf("Error: Invalid number of arguments\n");
+                printf("Usage: %s\n", cmd->help_text);
+                return CMD_INVALID_ARGS;
+            }
+            
+            if (cmd->requires_auth && !is_authenticated()) {
+                printf("Error: Authentication required\n");
+                return CMD_AUTH_REQUIRED;
+            }
+            
+            return cmd->handler(argc, args);
+        }
+    }
+    
+    printf("Error: Unknown command '%s'\n", args[0]);
+    return CMD_NOT_FOUND;
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 30: Error Recovery and System Resilience
+
+## Error Recovery System
+
+The Magic-1 bootloader implements a robust error recovery mechanism to handle hardware failures, corrupted data, and system faults.
+
+### Error Recovery Manager
+
+```c
+#define MAX_RECOVERY_ATTEMPTS 3
+#define RECOVERY_LOG_SIZE    16
+
+typedef enum {
+    RECOVERY_STATE_NORMAL,
+    RECOVERY_STATE_ATTEMPTING,
+    RECOVERY_STATE_FAILED,
+    RECOVERY_STATE_SUCCESS
+} recovery_state_t;
+
+typedef struct {
+    uint32_t timestamp;
+    uint16_t error_code;
+    uint8_t  attempted_fixes;
+    recovery_state_t outcome;
+} recovery_log_entry_t;
+```
+
+### Recovery Implementation
+
+```c
+static struct {
+    recovery_state_t current_state;
+    uint8_t attempt_count;
+    recovery_log_entry_t log[RECOVERY_LOG_SIZE];
+    uint8_t log_index;
+} recovery_context;
+
+int attempt_recovery(uint16_t error_code) {
+    recovery_log_entry_t* entry;
+    
+    if (recovery_context.attempt_count >= MAX_RECOVERY_ATTEMPTS) {
+        enter_fail_safe_mode();
+        return -1;
+    }
+    
+    // Log recovery attempt
+    entry = &recovery_context.log[recovery_context.log_index];
+    entry->timestamp = get_system_time();
+    entry->error_code = error_code;
+    entry->attempted_fixes = recovery_context.attempt_count + 1;
+    
+    recovery_context.current_state = RECOVERY_STATE_ATTEMPTING;
+    
+    // Attempt recovery based on error code
+    switch (error_code) {
+        case ERR_CORRUPT_CONFIG:
+            if (restore_backup_config() == 0) {
+                entry->outcome = RECOVERY_STATE_SUCCESS;
+                return 0;
+            }
+            break;
+            
+        case ERR_BOOT_IMAGE:
+            if (try_alternate_boot_image() == 0) {
+                entry->outcome = RECOVERY_STATE_SUCCESS;
+                return 0;
+            }
+            break;
+            
+        case ERR_HARDWARE_TIMEOUT:
+            if (reset_hardware_interface() == 0) {
+                entry->outcome = RECOVERY_STATE_SUCCESS;
+                return 0;
+            }
+            break;
+    }
+    
+    entry->outcome = RECOVERY_STATE_FAILED;
+    recovery_context.attempt_count++;
+    recovery_context.log_index = (recovery_context.log_index + 1) % RECOVERY_LOG_SIZE;
+    
+    return -1;
+}
+```
+
+# Magic-1 Bootloader Technical Analysis - Part 31: System Performance Monitoring
+
+## Performance Monitor Implementation
+
+The performance monitoring system tracks system metrics and provides diagnostic information for bootloader optimization.
+
+### Core Performance Monitoring Structures
+
+````c
+#define MAX_PERF_COUNTERS    16
+#define MAX_PERF_EVENTS      32
+#define PERF_SAMPLE_WINDOW   1000  // ms
+
+typedef enum {
+    PERF_METRIC_BOOT_TIME,
+    PERF_METRIC_DISK_OPS,
+    PERF_METRIC_CACHE_HITS,
+    PERF_METRIC_CACHE_MISSES,
+    PERF_METRIC_IRQ_COUNT,
+    PERF_METRIC_ERROR_COUNT
+} perf_metric_t;
+
+typedef struct {
+    perf_metric_t type;
+    const char* name;
+    uint32_t value;
+    uint32_t min;
+    uint32_t max;
+    uint32_t samples[PERF_SAMPLE_WINDOW];
+} perf_counter_t;
+````
+
+### Performance Monitor Implementation
+
+````c
+static struct {
+    perf_counter_t counters[MAX_PERF_COUNTERS];
+    uint8_t counter_count;
+    uint32_t start_time;
+    bool monitoring_active;
+} perf_context;
+
+void init_performance_monitor(void) {
+    memset(&perf_context, 0, sizeof(perf_context));
+    perf_context.start_time = get_system_time();
+    
+    // Register default counters
+    register_perf_counter(PERF_METRIC_BOOT_TIME, "Boot Time");
+    register_perf_counter(PERF_METRIC_DISK_OPS, "Disk Operations");
+    register_perf_counter(PERF_METRIC_CACHE_HITS, "Cache Hits");
+    register_perf_counter(PERF_METRIC_CACHE_MISSES, "Cache Misses");
+    
+    perf_context.monitoring_active = true;
+}
+
+void update_perf_counter(perf_metric_t metric, uint32_t value) {
+    for (int i = 0; i < perf_context.counter_count; i++) {
+        perf_counter_t* counter = &perf_context.counters[i];
+        if (counter->type == metric) {
+            counter->value = value;
+            if (value < counter->min) counter->min = value;
+            if (value > counter->max) counter->max = value;
+            
+            // Update rolling window
+            uint32_t index = get_system_time() % PERF_SAMPLE_WINDOW;
+            counter->samples[index] = value;
+            break;
+        }
+    }
+}
+````
+
+### Performance Report Generation
+
+````c
+void generate_performance_report(void) {
+    printf("\nPerformance Monitor Report\n");
+    printf("=========================\n");
+    printf("System uptime: %d ms\n\n", get_system_time() - perf_context.start_time);
+    
+    for (int i = 0; i < perf_context.counter_count; i++) {
+        perf_counter_t* counter = &perf_context.counters[i];
+        printf("%-20s: current=%d, min=%d, max=%d\n",
+               counter->name,
+               counter->value,
+               counter->min,
+               counter->max);
+    }
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 32: System State Management
+
+## State Management Architecture
+
+The Magic-1 bootloader implements a comprehensive state management system to track and control system behavior during the boot process.
+
+### Core State Definitions
+
+````c
+#define MAX_STATE_TRANSITIONS 16
+#define MAX_STATE_HANDLERS    32
+
+typedef enum {
+    SYSTEM_STATE_RESET,
+    SYSTEM_STATE_EARLY_INIT,
+    SYSTEM_STATE_HW_DETECT,
+    SYSTEM_STATE_MEMORY_INIT,
+    SYSTEM_STATE_DEVICE_INIT,
+    SYSTEM_STATE_BOOT_SELECT,
+    SYSTEM_STATE_LOADING,
+    SYSTEM_STATE_READY,
+    SYSTEM_STATE_ERROR,
+    SYSTEM_STATE_RECOVERY
+} system_state_t;
+
+typedef struct {
+    system_state_t current;
+    system_state_t previous;
+    uint32_t state_entry_time;
+    uint32_t state_duration;
+    uint8_t error_count;
+    bool recovery_mode;
+} state_context_t;
+````
+
+### State Manager Implementation
+
+````c
+static state_context_t state_ctx;
+static state_handler_t state_handlers[MAX_STATE_HANDLERS];
+
+typedef struct {
+    system_state_t from_state;
+    system_state_t to_state;
+    bool (*condition)(void);
+    void (*transition_handler)(void);
+} state_transition_t;
+
+static state_transition_t state_transitions[MAX_STATE_TRANSITIONS];
+
+int transition_state(system_state_t new_state) {
+    uint32_t current_time = get_system_time();
+    
+    // Check if transition is allowed
+    for (int i = 0; i < MAX_STATE_TRANSITIONS; i++) {
+        if (state_transitions[i].from_state == state_ctx.current &&
+            state_transitions[i].to_state == new_state) {
+            
+            // Check transition condition if present
+            if (state_transitions[i].condition && 
+                !state_transitions[i].condition()) {
+                return -1;
+            }
+            
+            // Execute transition handler if present
+            if (state_transitions[i].transition_handler) {
+                state_transitions[i].transition_handler();
+            }
+            
+            // Update state context
+            state_ctx.previous = state_ctx.current;
+            state_ctx.current = new_state;
+            state_ctx.state_duration = 
+                current_time - state_ctx.state_entry_time;
+            state_ctx.state_entry_time = current_time;
+            
+            // Execute new state handler
+            if (state_handlers[new_state]) {
+                state_handlers[new_state]();
+            }
+            
+            return 0;
+        }
+    }
+    
+    return -1;  // Invalid transition
+}
+````
+
+### State Handler Registration
+
+````c
+void register_state_handlers(void) {
+    // Register core state handlers
+    state_handlers[SYSTEM_STATE_RESET] = handle_reset_state;
+    state_handlers[SYSTEM_STATE_EARLY_INIT] = handle_early_init;
+    state_handlers[SYSTEM_STATE_HW_DETECT] = handle_hardware_detection;
+    state_handlers[SYSTEM_STATE_MEMORY_INIT] = handle_memory_init;
+    state_handlers[SYSTEM_STATE_DEVICE_INIT] = handle_device_init;
+    
+    // Register allowed state transitions
+    register_transition(SYSTEM_STATE_RESET, SYSTEM_STATE_EARLY_INIT, NULL);
+    register_transition(SYSTEM_STATE_EARLY_INIT, SYSTEM_STATE_HW_DETECT, 
+                       check_early_init_complete);
+    register_transition(SYSTEM_STATE_HW_DETECT, SYSTEM_STATE_MEMORY_INIT,
+                       check_hardware_ready);
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 33: Boot Media Management
+
+## Boot Media Interface Layer
+
+The boot media management system provides a uniform interface for accessing different boot storage devices.
+
+### Core Boot Media Interface
+
+```c
+#define MAX_BOOT_DEVICES 4
+#define SECTOR_SIZE 512
+#define MAX_RETRIES 3
+
+typedef enum {
+    BOOT_MEDIA_IDE,
+    BOOT_MEDIA_CF,
+    BOOT_MEDIA_ROM,
+    BOOT_MEDIA_NET
+} boot_media_type_t;
+
+typedef struct {
+    boot_media_type_t type;
+    uint8_t  id;
+    uint32_t sector_count;
+    bool     bootable;
+    char     description[32];
+    
+    /* Device operations */
+    int (*init)(void);
+    int (*read_sectors)(uint32_t start, uint32_t count, void* buffer);
+    int (*write_sectors)(uint32_t start, uint32_t count, const void* buffer);
+    void (*shutdown)(void);
+} boot_device_t;
+```
+
+### Boot Media Manager Implementation
+
+```c
+static struct {
+    boot_device_t* devices[MAX_BOOT_DEVICES];
+    uint8_t device_count;
+    boot_device_t* active_device;
+} boot_media_ctx;
+
+int register_boot_device(boot_device_t* device) {
+    if (boot_media_ctx.device_count >= MAX_BOOT_DEVICES) {
+        return -1;
+    }
+    
+    if (device->init && device->init() != 0) {
+        return -2;
+    }
+    
+    boot_media_ctx.devices[boot_media_ctx.device_count++] = device;
+    
+    // If this is the first bootable device, make it active
+    if (device->bootable && !boot_media_ctx.active_device) {
+        boot_media_ctx.active_device = device;
+    }
+    
+    return 0;
+}
+```
+
+### Boot Media Error Handling
+
+```c
+typedef struct {
+    uint32_t sector;
+    uint32_t retry_count;
+    uint32_t last_error;
+    uint32_t timestamp;
+} media_error_info_t;
+
+int handle_media_error(boot_device_t* device, uint32_t sector, uint32_t error) {
+    static media_error_info_t error_info;
+    
+    error_info.sector = sector;
+    error_info.last_error = error;
+    error_info.timestamp = get_system_time();
+    
+    if (++error_info.retry_count > MAX_RETRIES) {
+        // Log critical error
+        log_critical("Boot media error: device=%d sector=%d error=0x%x",
+                    device->id, sector, error);
+        return -1;
+    }
+    
+    // Attempt recovery
+    switch (error) {
+        case ERR_TIMEOUT:
+            delay_ms(100 * error_info.retry_count);
+            break;
+        case ERR_CRC:
+            // Reset device controller
+            if (device->init) {
+                device->init();
+            }
+            break;
+    }
+    
+    return 0;  // Retry operation
+}
+```
+
+# Magic-1 Bootloader Technical Analysis - Part 34: System Log Management
+
+## System Logging Architecture
+
+The logging system provides centralized logging capabilities with different severity levels and output targets.
+
+### Core Logging Interface
+
+````c
+#define MAX_LOG_ENTRIES 256 
+#define MAX_LOG_MSG_LEN 128
+#define LOG_SIGNATURE  0x4C4F4721  // "LOG!"
+
+typedef enum {
+    LOG_LEVEL_DEBUG = 0,
+    LOG_LEVEL_INFO,
+    LOG_LEVEL_WARN,
+    LOG_LEVEL_ERROR,
+    LOG_LEVEL_FATAL
+} log_level_t;
+
+typedef struct {
+    uint32_t timestamp;
+    log_level_t level;
+    char message[MAX_LOG_MSG_LEN];
+    uint16_t source_line;
+    const char* source_file;
+} log_entry_t;
+````
+
+### Circular Log Buffer Implementation
+
+````c
+struct log_buffer {
+    log_entry_t entries[MAX_LOG_ENTRIES];
+    uint16_t head;
+    uint16_t tail;
+    uint32_t total_entries;
+    uint32_t dropped_entries;
+    bool overflow;
+};
+
+static struct log_buffer log_ctx;
+
+void log_message(log_level_t level, const char* file, int line, const char* fmt, ...) {
+    va_list args;
+    log_entry_t* entry;
+    
+    // Check if buffer is full
+    if (((log_ctx.head + 1) % MAX_LOG_ENTRIES) == log_ctx.tail) {
+        log_ctx.dropped_entries++;
+        log_ctx.overflow = true;
+        
+        // Move tail to make room
+        log_ctx.tail = (log_ctx.tail + 1) % MAX_LOG_ENTRIES;
+    }
+    
+    entry = &log_ctx.entries[log_ctx.head];
+    entry->timestamp = get_system_time();
+    entry->level = level;
+    entry->source_line = line;
+    entry->source_file = file;
+    
+    va_start(args, fmt);
+    vsnprintf(entry->message, MAX_LOG_MSG_LEN, fmt, args);
+    va_end(args);
+    
+    log_ctx.head = (log_ctx.head + 1) % MAX_LOG_ENTRIES;
+    log_ctx.total_entries++;
+    
+    // Output to debug console if enabled
+    if (is_debug_console_enabled()) {
+        output_to_debug_console(entry);
+    }
+}
+````
+
+### Log Persistence Layer
+
+````c
+#define LOG_SECTOR_START 0x1F000
+#define LOG_SECTORS_COUNT 8
+
+int save_log_to_storage(void) {
+    uint8_t buffer[SECTOR_SIZE];
+    uint32_t current_sector = LOG_SECTOR_START;
+    uint16_t entries_per_sector = SECTOR_SIZE / sizeof(log_entry_t);
+    uint16_t current_entry = log_ctx.tail;
+    
+    while (current_entry != log_ctx.head) {
+        uint16_t count = 0;
+        uint8_t* ptr = buffer;
+        
+        // Fill sector buffer
+        while (count < entries_per_sector && current_entry != log_ctx.head) {
+            memcpy(ptr, &log_ctx.entries[current_entry], sizeof(log_entry_t));
+            ptr += sizeof(log_entry_t);
+            current_entry = (current_entry + 1) % MAX_LOG_ENTRIES;
+            count++;
+        }
+        
+        // Write sector
+        if (write_sector(current_sector++, buffer) != 0) {
+            return -1;
+        }
+    }
+    
+    return 0;
+}
+````
+
+# Magic-1 Bootloader Technical Analysis - Part 35: Task Scheduler Implementation
+
+The bootloader implements a simple task scheduler to manage initialization and background tasks during the boot process.
+
+## Task Scheduler Core Components
+
+### Task Structure Definition
+
+````c
+#define MAX_TASKS 16
+#define MAX_TASK_NAME 32
+#define TASK_STACK_SIZE 256
+
+typedef enum {
+    TASK_STATE_IDLE,
+    TASK_STATE_READY,
+    TASK_STATE_RUNNING,
+    TASK_STATE_BLOCKED,
+    TASK_STATE_SUSPENDED
+} task_state_t;
+
+typedef struct task {
+    char name[MAX_TASK_NAME];
+    task_state_t state;
+    uint8_t priority;
+    void (*entry_point)(void);
+    uint8_t stack[TASK_STACK_SIZE];
+    uint16_t stack_pointer;
+    uint32_t run_count;
+    uint32_t last_run;
+    struct task *next;
+} task_t;
+````
+
+### Scheduler Implementation
+
+````c
+static struct {
+    task_t tasks[MAX_TASKS];
+    task_t *current_task;
+    task_t *idle_task;
+    uint8_t task_count;
+    uint32_t tick_count;
+    bool scheduling_enabled;
+} scheduler_ctx;
+
+task_t *create_task(const char *name, void (*entry)(void), uint8_t priority) {
+    if (scheduler_ctx.task_count >= MAX_TASKS) {
+        return NULL;
+    }
+
+    task_t *task = &scheduler_ctx.tasks[scheduler_ctx.task_count++];
+    strncpy(task->name, name, MAX_TASK_NAME - 1);
+    task->state = TASK_STATE_READY;
+    task->priority = priority;
+    task->entry_point = entry;
+    task->stack_pointer = TASK_STACK_SIZE - 1;
+    task->run_count = 0;
+    task->last_run = 0;
+
+    // Initialize task stack
+    task->stack[task->stack_pointer--] = (uint16_t)entry & 0xFF;
+    task->stack[task->stack_pointer--] = (uint16_t)entry >> 8;
+    task->stack[task->stack_pointer] = 0x00;  // Initial status register
+
+    return task;
+}
+
+void schedule(void) {
+    task_t *next_task = NULL;
+    uint8_t highest_priority = 0xFF;
+
+    // Find highest priority ready task
+    for (int i = 0; i < scheduler_ctx.task_count; i++) {
+        task_t *task = &scheduler_ctx.tasks[i];
+        if (task->state == TASK_STATE_READY && 
+            task->priority < highest_priority) {
+            highest_priority = task->priority;
+            next_task = task;
+        }
+    }
+
+    if (!next_task) {
+        next_task = scheduler_ctx.idle_task;
+    }
+
+    if (next_task != scheduler_ctx.current_task) {
+        task_switch(next_task);
+    }
+}
+````
