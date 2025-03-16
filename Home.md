@@ -159,6 +159,7 @@ The information here will be divided into the following topics:
   - [Details for Magic‐1 Bootloader](https://github.com/retrotruestory/M1DEV/wiki/Details-for-Magic%E2%80%901-Bootloader)
   - [Using the Front Panel Switches in Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/Using-the-Front-Panel-Switches-in-Magic%E2%80%901)
 * M1Emu
+  - [Magic-1 Computer Architecture Layers](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Computer-Architecture-Layers)
   - [Processor architecture (instructions, registers, operating modes)](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Processor-Architecture)
   - [Memory mapping (how RAM, ROM, peripherals are addressed)](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Memory-Map)
   - [How the bootloader is loaded and executed](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-bootloader-loading-and-execution-process)
