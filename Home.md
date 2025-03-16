@@ -172,6 +172,6 @@ The information here will be divided into the following topics:
   - [CF card interface specification (what commands are sent, how data is received)](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-CF-Card-Communication-Protocol)
   - [Communication protocol between the processor and the CF card](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-CF-Card-Interface-Protocol)
   - Tools for debugging the code of the emulated processor.
-  - A set of tests to verify the correctness of the emulation.
+  - [A set of tests to verify the correctness of the emulation](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Emulator-Test-Suite-Documentation)
   - [Magic‐1 Computer Bootloader Analysis](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Computer-Bootloader-Analysis)
   - [Magic‐1 Verilog Implementation](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Verilog-Implementation)
