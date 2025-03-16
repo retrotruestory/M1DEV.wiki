@@ -170,7 +170,7 @@ The information here will be divided into the following topics:
   - [How to load the system from a CF card](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-CF-Card-Boot-Process)
   - [Runtime requirements (e.g. register settings, memory initialization)](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Runtime-Initialization)
   - [CF card interface specification (what commands are sent, how data is received)](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-CF-Card-Communication-Protocol)
-  - Communication protocol between the processor and the CF card.
+  - [Communication protocol between the processor and the CF card](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-CF-Card-Interface-Protocol)
   - Tools for debugging the code of the emulated processor.
   - A set of tests to verify the correctness of the emulation.
   - [Magic‐1 Computer Bootloader Analysis](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Computer-Bootloader-Analysis)
