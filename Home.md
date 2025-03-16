@@ -166,7 +166,7 @@ The information here will be divided into the following topics:
   - How microcode is loaded and interpreted by the processor.
   - Microcode specification (what instructions are supported, how they are decoded).
   - Bootloader binary file format.
-  - Hardware initialization procedure.
+  - [Hardware initialization procedure](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Hardware-Initialization-Procedure)
   - How to load the system from a CF card.
   - Runtime requirements (e.g. register settings, memory initialization).
   - CF card interface specification (what commands are sent, how data is received).
