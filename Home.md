@@ -160,7 +160,7 @@ The information here will be divided into the following topics:
   - [Using the Front Panel Switches in Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/Using-the-Front-Panel-Switches-in-Magic%E2%80%901)
 * M1Emu
   - Processor architecture (instructions, registers, operating modes).
-  - Memory mapping (how RAM, ROM, peripherals are addressed).
+  - [Memory mapping (how RAM, ROM, peripherals are addressed)](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Memory-Map)
   - How the bootloader is loaded and executed.
   - Microcode file format.
   - How microcode is loaded and interpreted by the processor.
