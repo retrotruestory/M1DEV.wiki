@@ -163,7 +163,7 @@ The information here will be divided into the following topics:
   - [Memory mapping (how RAM, ROM, peripherals are addressed)](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Memory-Map)
   - How the bootloader is loaded and executed.
   - Microcode file format.
-  - How microcode is loaded and interpreted by the processor.
+  - [How microcode is loaded and interpreted by the processor](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Microcode-Architecture:-Loading-Process)
   - [Microcode specification (what instructions are supported, how they are decoded)](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Microcode-Architecture)
   - [Bootloader binary file format](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Bootloader-Format)
   - [Hardware initialization procedure](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Hardware-Initialization-Procedure)
