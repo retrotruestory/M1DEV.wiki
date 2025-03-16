@@ -164,7 +164,7 @@ The information here will be divided into the following topics:
   - How the bootloader is loaded and executed.
   - Microcode file format.
   - How microcode is loaded and interpreted by the processor.
-  - Microcode specification (what instructions are supported, how they are decoded).
+  - [Microcode specification (what instructions are supported, how they are decoded)](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Microcode-Architecture)
   - [Bootloader binary file format](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Bootloader-Format)
   - [Hardware initialization procedure](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Hardware-Initialization-Procedure)
   - [How to load the system from a CF card](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-CF-Card-Boot-Process)
