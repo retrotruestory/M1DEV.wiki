@@ -176,3 +176,4 @@ The information here will be divided into the following topics:
   - [A set of tests to verify the correctness of the emulation](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Emulator-Test-Suite-Documentation)
   - [Magic‐1 Computer Bootloader Analysis](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Computer-Bootloader-Analysis)
   - [Magic‐1 Verilog Implementation](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Verilog-Implementation)
+  - [Magic‐1 Emulator Technical Information (no GUI version)](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Emulator-Technical-Information-(no-GUI-version))
