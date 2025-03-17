@@ -123,7 +123,7 @@
 ### Hardware Implementation Details
 - **ALU Chips**: 74F381, 74F382, 74F182 cascaded for 16-bit operations
 - **Clock Speed**: 2 MHz effective instruction rate
-- **Microcode ROM**: AM27S191 2K×8 PROMs (8 chips total)
+- **Microcode ROM**: AM27C256 5 EPROMs (5 chips total)
 - **Control Unit**: Implemented using TTL logic with microcode sequencing
 - **Physical Implementation**: 200+ TTL ICs on multiple wire-wrapped boards
 
