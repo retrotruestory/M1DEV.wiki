@@ -177,3 +177,4 @@ The information here will be divided into the following topics:
   - [Magic‐1 Computer Bootloader Analysis](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Computer-Bootloader-Analysis)
   - [Magic‐1 Verilog Implementation](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Verilog-Implementation)
   - [Magic‐1 Emulator Technical Information (no GUI version)](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-Emulator-Technical-Information-(no-GUI-version))
+  - [Magic‐1 CPU Instruction Set Overview](https://github.com/retrotruestory/M1DEV/wiki/Magic%E2%80%901-CPU-Instruction-Set-Overview)
