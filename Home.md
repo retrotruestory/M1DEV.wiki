@@ -139,6 +139,7 @@ The information here will be divided into the following topics:
   - [Analysis and Implementation of Magic-1 Bootloader Size Limitations](https://github.com/retrotruestory/M1DEV/wiki/Analysis-and-Implementation-of-Magic%E2%80%901-Bootloader-Size-Limitations)
   - [Implementation of Test Bank and Diagnostic Microinstructions](https://github.com/retrotruestory/M1DEV/wiki/Implementation-of-Test-Bank-and-Diagnostic-Microinstructions)
   - [Double the microcode store from 512 to 1024 entries](https://github.com/retrotruestory/M1DEV/wiki/it-would-be-possible-to-double-the-microcode-store-from-512-to-1024-entries)
+  - [expanding the Magic‑1 microcode: proof‐of‑concept](https://github.com/retrotruestory/M1DEV/wiki/expanding-the-Magic%E2%80%911-microcode)
   - [Practical implementation plan for the ideas for Magic‐1](https://github.com/retrotruestory/M1DEV/wiki/Practical-implementation-plan-for-the-ideas-for-Magic%E2%80%901)
   - [Magic-1 Bootloader Optimization Analysis (Tested and works)](Magic%E2%80%901-Bootloader-Optimization-Analysis-(Tested-and-works))
   - [We can optimize `bloader.c` by utilizing Magic‐1's assembly instructions](https://github.com/retrotruestory/M1DEV/wiki/We-can-optimize-%60bloader.c%60-by-utilizing-Magic%E2%80%901's-assembly-instructions)
