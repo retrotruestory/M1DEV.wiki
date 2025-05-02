@@ -8,6 +8,14 @@ Magic-1 is a homebrew 16-bit computer designed and built by Bill Buzbee using TT
 - **Implementation:** Built entirely with 74LS and 74F series TTL logic chips using wire-wrap construction
 - **Design Goals:** Educational platform, functional OS support (Minix), reasonable performance
 
+### 1.1 Design Objectives
+
+- **Focus on Learning:** Built to gain deeper understanding of computer architecture principles from the late 1970s/early 1980s
+- **Functionality over Speed:** Design choices prioritized simplicity and understandability
+- **Compactness:** Efficient use of the 64KB address space with an expressively dense set of 1-byte opcodes
+- **Support for "Real" OS:** Hardware features to support preemptive multitasking and virtual memory
+- **Physical Representation:** Creating a tangible system with a traditional front panel and "blinky lights"
+
 ## 2. CPU Architecture
 
 ### 2.1 Core Architecture
