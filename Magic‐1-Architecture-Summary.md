@@ -1,15 +1,440 @@
-**Magic-1 Architecture Summary**
+# Magic-1 Computer: Technical Architecture Reference
 
-**CPU Core & Instruction Set Architecture (ISA):**
+## 1. Overview and Design Philosophy
 
-*   **Type:** Custom-designed, microprogrammed, one-address machine. Influenced by Z80-era designs.
-*   **Implementation:** Built entirely with 74LS and 74F series TTL logic chips using wire-wrap construction. Microcode stored in EPROMs.
-*   **Data Path:** 8-bit wide data bus, supports 8-bit and 16-bit data operations.
-*   **Endianness:** Big-Endian.
-*   **Opcodes:** One-byte opcodes, designed for expressive density.
-*   **Registers:** Includes standard registers like PC, SP, and general-purpose registers (e.g., Register A, DP - Data Pointer mentioned in instruction trace). MDR (Memory Data Register) is used for memory loads/stores.
-*   **Execution Modes:** Supports User and Supervisor modes for OS protection.
-*   **Special Instructions:** Includes instructions like `HALT` (used by idle task), `ENTER` (stack frame creation), and historically `TOSYS`/`FROMSYS` (for kernel/user copies, later found problematic with paging). Microcode bugs related to instruction execution across page boundaries and during page faults were identified and fixed (e.g., `CALL`, `ENTER`).
+Magic-1 is a homebrew 16-bit computer designed and built by Bill Buzbee using TTL logic. It features a microprogrammed control unit, virtual memory system, and supports both supervisor and user modes. The architecture draws inspiration from designs of the late 1970s and early 1980s.
+
+- **Type:** Custom, microprogrammed, one-address machine
+- **Implementation:** Built entirely with 74LS and 74F series TTL logic chips using wire-wrap construction
+- **Design Goals:** Educational platform, functional OS support (Minix), reasonable performance
+
+## 2. CPU Architecture
+
+### 2.1 Core Architecture
+
+- **Data Path:** 8-bit internal data bus
+- **Operations:** Supports both 8-bit and 16-bit data operations
+- **Endianness:** Big-Endian (most significant byte at lower memory address)
+- **Clock Speed:** Stable at 4.09 MHz (originally designed for 4MHz; earlier versions ran at 3.0-3.75 MHz)
+- **ALU:** Uses 74381 chips (6 functions) instead of 74181 (16 functions) for simplicity and reduced microcode complexity
+
+### 2.2 Register Set
+
+- **Programmer-Visible Registers (16-bit):**
+  - **A (Accumulator):** Primary register for arithmetic and logical operations
+  - **B, C:** Additional general-purpose registers
+  - **DP (Data Pointer):** Base register for accessing global variables via `[DP + offset]` addressing
+  - **SP (Stack Pointer):** Points to top of current stack (grows downwards)
+  - **PC (Program Counter):** Points to next instruction to be fetched
+  - **MSW (Machine Status Word):** Contains status flags and control bits:
+    - Condition Codes: Zero (Z), Carry (C), Negative (N), Overflow (V)
+    - Interrupt Enable Flag (bit 6)
+    - User/Supervisor Mode (bit 4)
+    - Paging Enable (bit 7, 0x0080)
+    - `CODE_PTB` Select: Selects Code or Data page table
+  - **PTB (Page Table Base):** Holds upper 10 bits of physical base address of current process's page table directory
+
+- **Internal (Non-Programmer Visible) Registers:**
+  - Memory Address Register (MAR)
+  - Memory Data Register (MDR)
+  - Instruction Register (IR)
+  - Microprogram counter
+  - Temporary registers for microcode execution
+
+### 2.3 Instruction Set Architecture (ISA)
+
+- **Opcode Size:** One byte (8 bits) per instruction, allowing 256 possible base instructions
+- **Instruction Format:** Primarily one-address format; instructions may be followed by immediate data or address offsets
+- **Addressing Modes:**
+  - **Implied/Register:** Operations implicitly use the Accumulator (A)
+  - **Immediate:** Operand is part of the instruction stream following the opcode
+  - **Direct/Absolute:** An absolute 16-bit address follows the opcode
+  - **Register Indirect with Displacement:** `[DP + offset]` or `[SP + offset]` for accessing variables
+  - **PC-Relative:** Used by branch and call instructions
+  - **Stack:** Implicit for push/pop operations
+
+- **Key Instruction Types:**
+  - **Data Movement:** `ld.8`, `ld.16`, `st.8`, `st.16`, `push`, `pop`, `copy`
+  - **Arithmetic:** `add.16`, `sub.16`, `adc.16`, `sbc.16`
+  - **Logical:** `and.16`, `or.16`, `xor.16`
+  - **Control Flow:** `call`, `ret`, `br`, `br.eq`, `br.ne`, `br.lt`, etc.
+  - **Stack Management:** `enter`, `leave`
+  - **System/Privileged:** `reti`, `wcpte`, `wdpte`, `copy MSW`, `copy PTB`
+  - **Special Purpose:** `tosys`, `fromsys` (memory copy between spaces)
+
+## 3. Microcode Implementation
+
+### 3.1 Microcode Organization
+
+- **Storage:** 5 EPROMs (e.g., 27C256), each using only first 512 bytes (addressed by 9 bits: A0–A8)
+- **Word Size:** 40 bits per microinstruction
+- **Address Space:** 512 microinstructions total
+  - First 256 entries (0x00-0xFF): Direct mapping from opcodes
+  - Remaining 256 entries (0x100-0x1FF): Common subroutines and code sequences
+- **Execution:** Each macroinstruction executes as a sequence of micro-operations
+  - Variable number of clock cycles per instruction based on microcode path
+  - Example: 16-bit load takes 7 cycles
+
+### 3.2 Microcode Generation and Processing
+
+- **Source:** Maintained in HTML file (`microcode.htm`)
+- **Processing Tools:**
+  - `gen_files.pl`: Processes the microcode HTML using lynx to strip HTML tags
+  - `intel_hex_promdata.c`: Generates Intel Hex files for EPROM programming
+- **Auto-Generated Files:** Files in the "Autogen" folder are generated by build scripts
+
+### 3.3 Macros and Expansion
+
+- **Macros:** Standard C preprocessor macros in microcode source
+  - Example: `#define DOUBLE(x) (x*2)`
+- **Expansion Possibility:** Method to double microcode store to 1024 entries:
+  - Repurpose PRIV bit as EXT (extended address) bit
+  - Rewire EPROM pin 24 (A9) to this new signal
+  - Use prefix opcode to extend opcode space
+  - Would require minor hardware changes and tool updates
+
+### 3.4 Privileged Instructions
+
+- Instructions marked with `PRIV(1)` in microcode are privileged
+- Only executable in supervisor mode
+- Include page table management, interrupt control, etc.
+
+## 4. Memory System
+
+### 4.1 Physical Memory
+
+- **Total Capacity:** 4MB physical address space (22-bit addresses)
+- **Main Memory Components:**
+  - **SRAM:** 8 x 512Kx8 SRAM chips (e.g., HM628512BLP-7 or AS6C4008-55PCN)
+  - **Fast SRAM:** 2 x 32Kx8 cache SRAMs for page table (originally 15ns parts, later 70ns found sufficient)
+  - **EPROMs:** For microcode and boot ROM
+
+### 4.2 Virtual Memory System
+
+- **Address Spaces:**
+  - **Virtual Address Space:** 16-bit (0x0000 - 0xFFFF), 64KB per address space
+  - **Code and Data Spaces:** Separate Code and Data address spaces per process
+    - Can be **Disjoint** (64KB Code + 64KB Data = 128KB total) or **Shared** (64KB total)
+    - Selected via `CODE_PTB` bit in MSW
+
+### 4.3 Page Tables and Address Translation
+
+- **Page Size:** 2KB (2048 bytes)
+- **Page Table Entries (PTEs):** 16-bit entries controlling mapping and permissions:
+  - Bit 15 (0x8000): **Present** (1 = Page is in physical memory)
+  - Bit 14 (0x4000): **Writable** (1 = Writes allowed)
+  - Bit 13 (0x2000): **SRAM/Device** (1 = Normal SRAM, 0 = Device/Slow Memory)
+  - Bit 12 (0x1000): **No Wait State** (1 = Access at full speed, 0 = Insert wait states)
+  - Bits 11-0: **Physical Page Frame Number** (Upper 12 bits of physical address)
+
+- **Translation Process:**
+  - Virtual address split into page number (upper 5 bits) and offset (lower 11 bits)
+  - Page tables mapped via PTB register (process-specific)
+  - Hardware check of permissions (present, writable, user/supervisor)
+  - Physical address formed by combining page frame with offset
+
+- **Control Instructions:**
+  - `WCPTE`: Write Code Page Table Entry
+  - `WDPTE`: Write Data Page Table Entry
+  - Paging enabled/disabled via bit 7 (0x0080) in MSW
+
+### 4.4 Memory Map
+
+- **Initial Boot Memory Map (Paging Off):**
+  - 0x0000 - 0x3FFF: ROM (Boot ROM)
+  - 0x4000 - 0x7FFF: Device SRAM
+  - 0xF800 - 0xFFFF: Memory-Mapped I/O Region
+
+- **Typical OS Memory Map (Paging On):**
+  - 0x0000 - 0xF7FF: Mapped to physical RAM
+  - 0xF800 - 0xFFFF: Mapped to I/O devices (requires Wait State bit = 0 in PTE)
+
+## 5. Operating Modes
+
+### 5.1 Supervisor Mode
+
+- Used for OS kernel operations
+- Full privileges to execute all instructions
+- Access to all memory/IO (controlled by page tables)
+- Can manipulate page tables directly
+- Used by bootloader, Minix kernel, etc.
+- Set automatically on reset, interrupt, or exception
+
+### 5.2 User Mode
+
+- Used by application programs
+- Restricted privileges - cannot execute privileged instructions
+- Memory access controlled by page tables (User/Supervisor bit)
+- I/O access prevented unless mapped by OS
+- Memory protection enforced by hardware
+
+### 5.3 Mode Transitions
+
+- **User to Supervisor:** Via interrupts, faults, or traps (`SYSCALL`)
+- **Supervisor to User:** Via `RETI` instruction loading saved MSW with User Mode bit set
+- **Context Switches:** Performed by saving entire process state, updating PTB register, and using `RETI`
+
+## 6. Interrupt and Exception System
+
+### 6.1 Interrupt Types and Sources
+
+- **External Hardware:** IRQ0-IRQ5 lines
+  - IRQ0: Unused
+  - IRQ1: IDE controller
+  - IRQ2: UART1
+  - IRQ3: UART0
+  - IRQ4: Unused
+  - IRQ5: RTC (Real-Time Clock)
+- **Internal Hardware:** DMA Request, Timer ("Heartbeat")
+- **Exceptions (Faults):**
+  - Page Not Present
+  - Non-Writable Page Access
+  - Privilege Violation
+  - Overflow Trap
+
+### 6.2 Vector Table and Processing
+
+- **Vector Table:** Located at virtual address 0x0000 in supervisor space
+- **Contains:** 16 x 16-bit entries (addresses or offsets)
+- **Processing Sequence:**
+  1. Current instruction finishes or is rolled back
+  2. CPU enters Supervisor Mode
+  3. Interrupts are disabled
+  4. PC, MSW, and registers are saved to stack
+  5. Vector address loaded to PC
+  6. Handler executes
+  7. `RETI` instruction restores state and resumes
+
+### 6.3 Trap and Exception Handling
+
+- **System Calls:** `SYSCALL` instruction with syscall number
+- **Page Faults:** Non-Present or Write-Protection violations
+  - Generate exceptions
+  - Handler uses fault address to implement demand paging or copy-on-write
+- **Privilege Violations:** Attempted execution of privileged instruction in User Mode
+
+## 7. I/O System
+
+### 7.1 Memory-Mapped I/O
+
+- **Address Space:** 0xF800 - 0xFFFF
+- **Access:** Standard `LD` and `ST` instructions
+- **Wait States:** Required for slow devices, configured via PTE bit 12 (No Wait State = 0)
+
+### 7.2 Device Map and Interfaces
+
+- **UARTs (16550 Compatible):**
+  - UART0 (Console): Base 0xFFF0
+  - UART1 (Aux/SLIP): Base 0xFFE0
+  - Registers: DATA, IER, IIR/FCR, LCR, MCR, LSR, MSR, etc.
+  - Configuration: Baud rates, flow control, interrupts
+
+- **Real-Time Clock (RTC):**
+  - Base 0xFFD0
+  - Registers for time/date, control, and status
+  - Also provides timer interrupt
+
+- **IDE/CF Interface:**
+  - IDE via 8255 PPI: 0xFFB0-0xFFB3
+  - CF (True IDE Mode): Base 0xFF98
+  - Used for disk storage and boot device
+
+- **Front Panel Interface:**
+  - Switches: Base 0xFFA0 (Read-only)
+  - POST Code Display: 0xFFC0 (Write-only)
+
+### 7.3 DMA Capabilities
+
+- Hardware support for Direct Memory Access exists
+- DMA Request signal can be asserted by hardware
+- Not cycle-stealing - CPU halts while DMA in progress
+
+## 8. Boot Process
+
+### 8.1 Initial Hardware State
+
+- **Power-On State:**
+  - Processor in Supervisor Mode
+  - Paging Off
+  - Interrupts Disabled
+  - PC = 0x0000 (start of ROM)
+  - Direct access to physical memory (no translation)
+
+### 8.2 ROM Bootstrap
+
+- **ROM Entry Point (`_start` in bcrt0.s):**
+  - Jumps over interrupt vector table
+  - Sets MSW = 0x0000 (confirms Supervisor mode, Interrupts off)
+  - Initializes SP = 0x8000 (Device SRAM)
+  - Initializes DP = 0x0000
+  - Calls C function `_main`
+
+### 8.3 Bootloader Operation
+
+- **Memory Setup:**
+  - Creates initial 1:1 mapping of virtual to physical memory
+  - Enables paging
+  - Copies ROM and Device SRAM to main RAM
+
+- **Hardware Initialization:**
+  - UARTs for serial communication
+  - Real-Time Clock
+  - IDE/CF interface
+
+- **Boot Image Management:**
+  - Reads boot image table from sector 2
+  - Provides command interface to manage boot images
+  - Loads selected image to physical address 0x000000
+
+### 8.4 Operating System Launch
+
+- **Critical Transition (`_do_boot0`):**
+  - Disables paging temporarily
+  - Remaps supervisor page tables for OS
+  - Creates dummy interrupt state with:
+    - MSW = 0x0080 (Paging ON, Interrupts OFF, Supervisor mode)
+    - PC = 0x0000 (OS entry point)
+  - Executes `RETI` to atomically enable paging and jump to OS
+
+## 9. Development Tools and Software
+
+### 9.1 Toolchain Components
+
+- **Assembler:** m1_as
+- **Linker:** m1_ld
+- **C Compiler:** Retargeted LCC
+- **Utilities:** m1_nm, tohex (binary to Intel hex converter)
+
+### 9.2 Operating System Support
+
+- **Native OS/Monitor:** Custom-developed for Magic-1
+- **Minix 2.x:** Ported version of microkernel Unix-like OS
+  - Supports preemptive multitasking
+  - Virtual memory via paging
+  - Multiple users
+  - Network stack (via SLIP or later Ethernet adapter)
+
+### 9.3 Cross-Development Environment
+
+- **Host Platform:** Linux (typically Ubuntu)
+- **Environment Variables:** M1ROOT, M1BIN, M1INCLUDE, M1LIB, LCCDIR
+- **Source Organization:**
+  - workspace/M1Dev/bin: Cross tools
+  - workspace/non_minix: Bootloader and monitor
+  - workspace/M1Dev/root: Minix build
+
+## 10. Hardware Construction
+
+### 10.1 Components and Implementation
+
+- **Logic Family:** 74LS and 74F series TTL
+- **Construction Method:** Wire-wrap
+- **Memory Components:**
+  - SRAM: Modern static RAM chips
+  - EPROMs: For microcode and boot code
+  - Fast SRAM: For page tables
+
+### 10.2 Hardware Considerations
+
+- **Power Supply:** Standard PC power supply (5V rail)
+- **Cooling:** Fan-based, sensitive to heat (fails > ~80-85°F)
+- **Bypass Capacitors:** 0.1uF or 0.01uF near TTL devices
+- **Signal Integrity:** Wire length and routing impacts performance
+- **Bus Loading:** Additional 74LS245 bus driver added to handle fanout issues
+
+### 10.3 Front Panel Interface
+
+- **Components:**
+  - DIP switches for address/data input
+  - LEDs for system state display
+  - Control switches (DMA Request, Stop Clock)
+  - POST code display (TIL311 or HP5082-7340)
+
+- **Operation:**
+  - DMA Request puts CPU in microcode loop, giving control to switches
+  - Stop Clock halts the system clock
+  - Address/data switches allow memory and register access
+  - Single-step mode advances clock one cycle at a time
+
+## 11. Performance and Optimization
+
+### 11.1 Critical Paths and Limitations
+
+- **Memory Access:** SRAM to MDR path is the critical speed path
+  - Upgrading from 74LS to 74F series improved performance
+  - Redesigned memory subsystem to reduce latency
+
+- **Clock Generation:** Complex waveform requirements
+  - Initial simple design had issues
+  - Later redesigned with digital delay lines
+
+### 11.2 Benchmark Performance
+
+- **Clock Speed:** 4.09 MHz stable (attempts at higher speeds failed)
+- **Dhrystone:** Approximately 506 DMIPS at 4.0 MHz
+- **Floating Point:** Extremely low (~11 DWIPS / 0.000134 MWIPS) via software emulation
+
+### 11.3 Optimization Techniques
+
+- **Hardware:**
+  - 74F series chips in critical paths
+  - Memory access redesign
+  - Clock generation improvements
+
+- **Software:**
+  - Compiler optimizations for code size and speed
+  - Hand-optimized assembly for critical routines
+  - Memory layout optimization
+
+## 12. Expansion and Emulation
+
+### 12.1 Hardware Expansion Options
+
+- **Microcode Expansion:**
+  - Doubling microcode store to 1024 entries (rewiring A9 pin)
+  - Prefix opcode for extended instruction set
+
+- **Interface Additions:**
+  - Wiznet W830MJ Ethernet adapter (added later)
+  - SD card interface
+
+### 12.2 Software Emulation
+
+- **Emulation Projects:**
+  - Signal-level accurate simulator for verification
+  - Various community emulation efforts
+
+- **Cross-Architecture Support:**
+  - Translation utility for running 8080 code (e.g., Altair BASIC)
+  - Handles differences in condition codes and endianness
+
+### 12.3 Connectivity
+
+- **Serial Console:** Primary user interface
+- **Network:** SLIP over serial for networking
+- **Telnet:** Publicly accessible via telnet (historic)
+
+## 13. Debugging and Development
+
+### 13.1 Debugging Techniques
+
+- **Front Panel:** Direct memory and register access, single-stepping
+- **POST Codes:** Display diagnostic information during boot
+- **Serial Console:** Monitor program provides debugging commands
+- **Logic Analyzers:** HP 1631D and 16500 used extensively during development
+
+### 13.2 Common Issues and Solutions
+
+- **Heat Sensitivity:** System fails at high temperatures; solved with improved cooling
+- **I/O Timing:** UART framing errors at higher speeds; fixed with clock adjustments
+- **Microcode Bugs:** Instructions across page boundaries required fixes
+- **Memory Access:** Critical path optimization needed for higher clock speeds
+
+### 13.3 Testing Methodologies
+
+- **Architecture Verification Suite:** Test programs for instruction validation
+- **Low-Level Test Programs:** Toggle in via front panel to verify functionality
+- **Simulation:** Cycle-accurate simulator for design verification
 
 **Memory System:**
 
