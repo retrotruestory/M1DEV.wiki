@@ -4681,9 +4681,8 @@ Magic-1 is a homebrew 16-bit computer designed and built by Bill Buzbee. It feat
 
 ---
 
-This summary includes all key technical details and architectural insights provided by Bill Buzbee in his emails, covering hardware, microcode, boot process, supervisor/user modes, debugging, and expansion possibilities. If you need a more detailed breakdown of any specific subsystem or want this in a different format, let me know.
 
-Certainly! Here is a continuation of the most important technical details about the construction and operation of Magic-1, as presented by Bill Buzbee in his emails. This section focuses on the architecture, microcode, boot process, front panel, and expansion possibilities, with direct explanations and practical insights from Bill.
+Here is a continuation of the most important technical details about the construction and operation of Magic-1, as presented by Bill Buzbee in his emails. This section focuses on the architecture, microcode, boot process, front panel, and expansion possibilities, with direct explanations and practical insights from Bill.
 
 ---
 
@@ -5926,4 +5925,3 @@ Based on this analysis, the CF Editor should:
 7. Support creating, deleting, and modifying files
 8. Implement proper byte-swapping for all data structures
 9. Verify filesystem integrity via magic numbers and checksums
-
